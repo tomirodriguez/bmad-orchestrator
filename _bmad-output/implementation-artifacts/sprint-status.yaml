@@ -61,8 +61,8 @@ development_status:
   epic-3-retrospective: optional
 
   # Epic 4: Progress Persistence & Recovery
-  epic-4: backlog
-  4-1-progress-file-management: backlog
+  epic-4: in-progress
+  4-1-progress-file-management: done
   4-2-lock-file-concurrent-run-prevention: backlog
   4-3-resume-from-interruption: backlog
   epic-4-retrospective: optional

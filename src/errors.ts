@@ -9,6 +9,8 @@ export type ErrorCode =
   | 'YAML_PARSE_ERROR'
   | 'CONFIG_INVALID'
   | 'INVALID_EPIC_NUMBER'
+  | 'FILE_WRITE_ERROR'
+  | 'FILE_READ_ERROR'
 
 /**
  * Custom error class for the orchestrator with typed error codes

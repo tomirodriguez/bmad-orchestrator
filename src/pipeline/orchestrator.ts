@@ -2,6 +2,8 @@ import { log } from '@/logger'
 import { OrchestratorError } from '@/errors'
 import { readSprintStatus } from '@/sprint/status-manager'
 import { getNextStory } from '@/sprint/story-selector'
+import { saveProgress } from '@/progress/progress-manager'
+import type { ProgressState } from '@/progress/types'
 import { executeCreateStory } from './create-story'
 import { executeDevStory } from './dev-story'
 import { executeCodeReview } from './code-review'
@@ -160,6 +162,16 @@ export async function runPipeline(
       }
 
       storiesProcessed++
+
+      // Save progress after each story completes
+      const progressState: ProgressState = {
+        epicNumber,
+        lastCompletedStoryKey: storyKey,
+        currentPhase: null, // Between stories
+        timestamp: new Date().toISOString(),
+        storiesCompleted: storiesProcessed,
+      }
+      await saveProgress(progressState, verbose)
 
       // Re-read sprint status for next iteration
       // (story status may have been updated by the workflow)
