@@ -70,7 +70,7 @@ development_status:
   # Epic 5: Version Control & Full CLI Polish
   epic-5: in-progress
   5-1-sprint-status-updates: done
-  5-2-auto-commit-per-story: in-progress
-  5-3-epic-completion-detection: backlog
+  5-2-auto-commit-per-story: done
+  5-3-epic-completion-detection: in-progress
   5-4-additional-cli-flags: backlog
   epic-5-retrospective: optional

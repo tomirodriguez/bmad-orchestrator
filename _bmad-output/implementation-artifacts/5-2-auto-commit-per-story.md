@@ -1,6 +1,6 @@
 # Story 5.2: Auto-Commit per Story
 
-Status: review
+Status: done
 
 ## Story
 
@@ -470,3 +470,7 @@ Claude Opus 4.5 (claude-opus-4-5-20251101)
 ## Change Log
 
 - 2026-01-22: Implemented Story 5.2 Auto-Commit per Story - Added git auto-commit functionality with `commitStory()`, `--no-commit` CLI flag, and comprehensive tests (362 tests pass)
+- 2026-01-22: **Code Review Fixes** - Fixed 3 issues found during adversarial code review:
+  1. [HIGH] Fixed "nothing to commit" detection - was checking stderr instead of stdout (src/git/auto-commit.ts:42-54)
+  2. [MEDIUM] Added try-catch around commitStory in orchestrator for defensive consistency (src/pipeline/orchestrator.ts:374-382)
+  3. [LOW] Implemented empty test body for commit message format verification (__tests__/git/auto-commit.test.ts:87-95)

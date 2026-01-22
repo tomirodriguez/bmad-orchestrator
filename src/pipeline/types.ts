@@ -78,4 +78,6 @@ export interface PipelineResult {
   errors: StoryError[]
   /** Total duration in milliseconds */
   durationMs: number
+  /** Whether the epic is complete (all stories done) */
+  epicComplete?: boolean
 }

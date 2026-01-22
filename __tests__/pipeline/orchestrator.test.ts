@@ -2,6 +2,7 @@ import { describe, test, expect, mock, spyOn, beforeEach, afterEach } from 'bun:
 import { unlinkSync, existsSync } from 'node:fs'
 import { runPipeline } from '@/pipeline/orchestrator'
 import * as statusManager from '@/sprint/status-manager'
+import { checkEpicCompletion } from '@/sprint/status-manager'
 import type { StoryStatusValue } from '@/sprint/types'
 import * as createStory from '@/pipeline/create-story'
 import * as devStory from '@/pipeline/dev-story'
@@ -101,6 +102,7 @@ function createMockPhaseResult(phase: 'create-story' | 'dev-story' | 'code-revie
 describe('pipeline/orchestrator', () => {
   let readSprintStatusSpy: ReturnType<typeof spyOn>
   let updateStoryStatusSpy: ReturnType<typeof spyOn>
+  let checkEpicCompletionSpy: ReturnType<typeof spyOn>
   let executeCreateStorySpy: ReturnType<typeof spyOn>
   let executeDevStorySpy: ReturnType<typeof spyOn>
   let executeCodeReviewSpy: ReturnType<typeof spyOn>
@@ -123,6 +125,7 @@ describe('pipeline/orchestrator', () => {
     // Set up spies on module functions
     readSprintStatusSpy = spyOn(statusManager, 'readSprintStatus')
     updateStoryStatusSpy = spyOn(statusManager, 'updateStoryStatus').mockResolvedValue(undefined)
+    checkEpicCompletionSpy = spyOn(statusManager, 'checkEpicCompletion')
     executeCreateStorySpy = spyOn(createStory, 'executeCreateStory')
     executeDevStorySpy = spyOn(devStory, 'executeDevStory')
     executeCodeReviewSpy = spyOn(codeReview, 'executeCodeReview')
@@ -150,6 +153,7 @@ describe('pipeline/orchestrator', () => {
     // Restore all mocks
     readSprintStatusSpy.mockRestore()
     updateStoryStatusSpy.mockRestore()
+    checkEpicCompletionSpy.mockRestore()
     executeCreateStorySpy.mockRestore()
     executeDevStorySpy.mockRestore()
     executeCodeReviewSpy.mockRestore()
@@ -419,10 +423,14 @@ describe('pipeline/orchestrator', () => {
 
         loadProgressSpy.mockResolvedValue(null)
         readSprintStatusSpy.mockResolvedValue(mockStatus)
+        // Mock epic completion to false so clearProgress isn't called for epic completion
+        checkEpicCompletionSpy.mockReturnValue(false)
 
         await runPipeline(1)
 
         expect(promptResumeSpy).not.toHaveBeenCalled()
+        // clearProgress should not be called for resume since no progress exists
+        // (it may be called for epic completion, which is mocked to false here)
         expect(clearProgressSpy).not.toHaveBeenCalled()
       })
 
@@ -851,6 +859,142 @@ describe('pipeline/orchestrator', () => {
         expect(commitStorySpy).toHaveBeenCalledTimes(2)
         expect(commitStorySpy).toHaveBeenCalledWith('1-2-feature', 'feature', false)
         expect(commitStorySpy).toHaveBeenCalledWith('1-3-tests', 'tests', false)
+      })
+    })
+
+    describe('epic completion detection', () => {
+      test('returns epicComplete: true when all stories are done (AC #2)', async () => {
+        const mockStatus = createMockStatusNoBacklog(1) // All stories done
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        checkEpicCompletionSpy.mockReturnValue(true)
+
+        const result = await runPipeline(1)
+
+        expect(result.epicComplete).toBe(true)
+      })
+
+      test('returns epicComplete: false when stories remain incomplete', async () => {
+        const mockStatus = createMockStatus(1, ['feature']) // Has backlog story
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        checkEpicCompletionSpy.mockReturnValue(false)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        const result = await runPipeline(1)
+
+        expect(result.epicComplete).toBe(false)
+      })
+
+      test('logs epic completion summary when epic is complete (AC #3)', async () => {
+        const mockStatus = createMockStatusNoBacklog(1)
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        checkEpicCompletionSpy.mockReturnValue(true)
+
+        await runPipeline(1)
+
+        expect(logInfoSpy).toHaveBeenCalledWith(
+          expect.stringMatching(/Epic 1 complete: \d+ stories? processed/)
+        )
+      })
+
+      test('does not log epic completion when epic is incomplete', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        checkEpicCompletionSpy.mockReturnValue(false)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        const epicCompleteCalls = logInfoSpy.mock.calls.filter(
+          (call: unknown[]) => typeof call[0] === 'string' && call[0].includes('Epic 1 complete:')
+        )
+        expect(epicCompleteCalls).toHaveLength(0)
+      })
+
+      test('clears progress file when epic is complete (AC #5)', async () => {
+        const mockStatus = createMockStatusNoBacklog(1)
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        checkEpicCompletionSpy.mockReturnValue(true)
+
+        await runPipeline(1)
+
+        expect(clearProgressSpy).toHaveBeenCalled()
+      })
+
+      test('does not clear progress file when epic is incomplete', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        checkEpicCompletionSpy.mockReturnValue(false)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        // clearProgress should not be called when epic is incomplete
+        // Note: it may be called for other reasons (resume decline), so we check the mock was not called for epic completion
+        const calls = clearProgressSpy.mock.calls.length
+        // Verify by checking log - if epic is incomplete, no clear log should appear
+        const clearLogCalls = logDebugSpy.mock.calls.filter(
+          (call: unknown[]) => typeof call[0] === 'string' && call[0].includes('Progress file cleared')
+        )
+        expect(clearLogCalls).toHaveLength(0)
+      })
+
+      test('logs warning if clearProgress fails but continues successfully (AC #5)', async () => {
+        const mockStatus = createMockStatusNoBacklog(1)
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        checkEpicCompletionSpy.mockReturnValue(true)
+        clearProgressSpy.mockRejectedValueOnce(new Error('Failed to clear'))
+
+        const result = await runPipeline(1)
+
+        // Pipeline should still succeed
+        expect(result.success).toBe(true)
+        expect(result.epicComplete).toBe(true)
+        expect(logWarnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('Failed to clear progress file')
+        )
+      })
+
+      test('returns success: true on successful epic completion (AC #4)', async () => {
+        const mockStatus = createMockStatusNoBacklog(1)
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        checkEpicCompletionSpy.mockReturnValue(true)
+
+        const result = await runPipeline(1)
+
+        expect(result.success).toBe(true)
+      })
+
+      test('checkEpicCompletion is called with updated sprint status after processing', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        checkEpicCompletionSpy.mockReturnValue(false)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        // checkEpicCompletion should be called with the status and epic number
+        expect(checkEpicCompletionSpy).toHaveBeenCalledWith(
+          expect.any(Object),
+          1,
+          expect.any(Boolean)
+        )
       })
     })
   })

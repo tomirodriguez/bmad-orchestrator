@@ -7,6 +7,7 @@ import {
   type SprintStatus,
   type StoryStatusValue,
 } from './types'
+import { parseStoryKey } from './story-selector'
 
 /**
  * Default path for sprint-status.yaml file
@@ -160,4 +161,57 @@ export async function updateStoryStatus(
   await rename(tempPath, filePath)
 
   log.info(`Story ${storyKey}: Status updated ${currentStatus} -> ${newStatus}`)
+}
+
+/**
+ * Checks if all stories in an epic are complete (status = 'done')
+ *
+ * @param status - Parsed SprintStatus object
+ * @param epicNumber - Epic number to check
+ * @param verbose - Whether to enable debug logging
+ * @returns true if all stories in the epic have status 'done', false otherwise
+ *
+ * Edge cases:
+ * - Returns true if no stories exist for the epic (nothing to do)
+ * - Ignores epic entries (epic-N) and retrospective entries (epic-N-retrospective)
+ * - Only checks entries matching story key pattern (X-Y-title)
+ */
+export function checkEpicCompletion(
+  status: SprintStatus,
+  epicNumber: number,
+  verbose: boolean = false
+): boolean {
+  log.debug(`Checking epic completion for Epic ${epicNumber}`, verbose)
+
+  // Track if we found any stories for this epic
+  let foundStories = false
+
+  for (const [key, storyStatus] of Object.entries(status.development_status)) {
+    // Parse the key to check if it's a story in this epic
+    const parsed = parseStoryKey(key)
+
+    // Skip non-story keys (epic entries, retrospectives, etc.)
+    if (!parsed) continue
+
+    // Skip stories not in this epic
+    if (parsed.epicNumber !== epicNumber) continue
+
+    foundStories = true
+
+    // Check if story is NOT done
+    if (storyStatus !== 'done') {
+      log.debug(`Epic ${epicNumber} incomplete: ${key} has status '${storyStatus}'`, verbose)
+      return false
+    }
+  }
+
+  // If we found stories and all are done, epic is complete
+  // If no stories found, epic is complete (nothing to do)
+  if (foundStories) {
+    log.debug(`Epic ${epicNumber}: All stories are done`, verbose)
+  } else {
+    log.debug(`Epic ${epicNumber}: No stories found`, verbose)
+  }
+
+  return true
 }

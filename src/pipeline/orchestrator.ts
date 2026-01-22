@@ -1,6 +1,6 @@
 import { log } from '@/logger'
 import { OrchestratorError } from '@/errors'
-import { readSprintStatus, updateStoryStatus } from '@/sprint/status-manager'
+import { readSprintStatus, updateStoryStatus, checkEpicCompletion } from '@/sprint/status-manager'
 import { getNextStory, parseStoryKey } from '@/sprint/story-selector'
 import { findResumeStartIndex } from '@/sprint/resume-helper'
 import { saveProgress, loadProgress, clearProgress } from '@/progress/progress-manager'
@@ -425,6 +425,25 @@ export async function runPipeline(
       }
     }
 
+    // Re-read sprint status to get latest state for epic completion check
+    const finalStatus = await readSprintStatus(undefined, verbose)
+
+    // Check if epic is complete (all stories done)
+    const epicComplete = checkEpicCompletion(finalStatus, epicNumber, verbose)
+
+    if (epicComplete) {
+      log.info(`Epic ${epicNumber} complete: ${storiesProcessed} stories processed`)
+
+      // Clear progress file on successful epic completion (non-critical)
+      try {
+        await clearProgress(verbose)
+        log.debug(`Epic ${epicNumber}: Progress file cleared (clean state)`, verbose)
+      } catch (clearError) {
+        const clearMessage = clearError instanceof Error ? clearError.message : String(clearError)
+        log.warn(`Failed to clear progress file: ${clearMessage}`)
+      }
+    }
+
     const durationMs = Date.now() - startTime
     const success = errors.length === 0 || (onError === 'skip' && storiesProcessed > 0)
 
@@ -435,6 +454,7 @@ export async function runPipeline(
       success,
       errors,
       durationMs,
+      epicComplete,
     }
   } finally {
     // Always release lock, even on error
