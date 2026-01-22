@@ -167,20 +167,29 @@ export async function updateStoryStatus(
  * Checks if all stories in an epic are complete (status = 'done')
  *
  * @param status - Parsed SprintStatus object
- * @param epicNumber - Epic number to check
+ * @param epicNumber - Epic number to check (must be a positive integer)
  * @param verbose - Whether to enable debug logging
  * @returns true if all stories in the epic have status 'done', false otherwise
  *
  * Edge cases:
  * - Returns true if no stories exist for the epic (nothing to do)
+ * - Returns true if no stories in the status match the specified epic number
  * - Ignores epic entries (epic-N) and retrospective entries (epic-N-retrospective)
  * - Only checks entries matching story key pattern (X-Y-title)
+ *
+ * Note: If epicNumber <= 0 or is not a valid number, returns true (no valid stories can match)
  */
 export function checkEpicCompletion(
   status: SprintStatus,
   epicNumber: number,
   verbose: boolean = false
 ): boolean {
+  // Validate epicNumber - if invalid, no stories can match, so return true
+  if (epicNumber <= 0 || !Number.isFinite(epicNumber)) {
+    log.debug(`Invalid epicNumber ${epicNumber}, returning true (no stories to check)`, verbose)
+    return true
+  }
+
   log.debug(`Checking epic completion for Epic ${epicNumber}`, verbose)
 
   // Track if we found any stories for this epic

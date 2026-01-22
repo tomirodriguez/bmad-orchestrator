@@ -215,5 +215,41 @@ describe('sprint/status-manager', () => {
       // Epic 2 is not complete
       expect(checkEpicCompletion(status, 2, false)).toBe(false)
     })
+
+    test('returns true for invalid epicNumber (0)', () => {
+      const status = createStatus({
+        '1-1-first-story': 'backlog',
+      })
+
+      // Invalid epicNumber should return true (no valid stories can match)
+      expect(checkEpicCompletion(status, 0, false)).toBe(true)
+    })
+
+    test('returns true for invalid epicNumber (negative)', () => {
+      const status = createStatus({
+        '1-1-first-story': 'backlog',
+      })
+
+      // Negative epicNumber should return true (no valid stories can match)
+      expect(checkEpicCompletion(status, -1, false)).toBe(true)
+    })
+
+    test('returns true for invalid epicNumber (NaN)', () => {
+      const status = createStatus({
+        '1-1-first-story': 'backlog',
+      })
+
+      // NaN epicNumber should return true (no valid stories can match)
+      expect(checkEpicCompletion(status, NaN, false)).toBe(true)
+    })
+
+    test('returns true for invalid epicNumber (Infinity)', () => {
+      const status = createStatus({
+        '1-1-first-story': 'backlog',
+      })
+
+      // Infinity epicNumber should return true (no valid stories can match)
+      expect(checkEpicCompletion(status, Infinity, false)).toBe(true)
+    })
   })
 })
