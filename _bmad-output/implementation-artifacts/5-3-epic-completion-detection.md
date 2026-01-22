@@ -1,6 +1,6 @@
 # Story 5.3: Epic Completion Detection
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -22,54 +22,54 @@ So that **the pipeline exits cleanly with a summary**.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Create epic completion checker function (AC: #1, #2)
-  - [ ] Create `checkEpicCompletion(status: SprintStatus, epicNumber: number): boolean` in `src/sprint/status-manager.ts`
-  - [ ] Function iterates through `development_status` entries
-  - [ ] For each entry matching epic number (X-Y-* pattern), check status
-  - [ ] Return `false` if any story has status: `backlog`, `ready-for-dev`, `in-progress`, or `review`
-  - [ ] Return `true` only if all stories in epic have status `done`
-  - [ ] Handle edge case: no stories found for epic (return true - nothing to do)
-  - [ ] Add verbose logging for debugging
+- [x] Task 1: Create epic completion checker function (AC: #1, #2)
+  - [x] Create `checkEpicCompletion(status: SprintStatus, epicNumber: number): boolean` in `src/sprint/status-manager.ts`
+  - [x] Function iterates through `development_status` entries
+  - [x] For each entry matching epic number (X-Y-* pattern), check status
+  - [x] Return `false` if any story has status: `backlog`, `ready-for-dev`, `in-progress`, or `review`
+  - [x] Return `true` only if all stories in epic have status `done`
+  - [x] Handle edge case: no stories found for epic (return true - nothing to do)
+  - [x] Add verbose logging for debugging
 
-- [ ] Task 2: Integrate epic completion check into orchestrator (AC: #1, #3)
-  - [ ] In `src/pipeline/orchestrator.ts`, import `checkEpicCompletion` from `@/sprint/status-manager`
-  - [ ] After main processing loop completes, call `checkEpicCompletion()`
-  - [ ] Re-read sprint status before checking (to get latest state)
-  - [ ] If epic complete, log: `Epic ${epicNumber} complete: ${storiesProcessed} stories processed`
-  - [ ] Set a flag `epicComplete: boolean` in the result
+- [x] Task 2: Integrate epic completion check into orchestrator (AC: #1, #3)
+  - [x] In `src/pipeline/orchestrator.ts`, import `checkEpicCompletion` from `@/sprint/status-manager`
+  - [x] After main processing loop completes, call `checkEpicCompletion()`
+  - [x] Re-read sprint status before checking (to get latest state)
+  - [x] If epic complete, log: `Epic ${epicNumber} complete: ${storiesProcessed} stories processed`
+  - [x] Set a flag `epicComplete: boolean` in the result
 
-- [ ] Task 3: Add `epicComplete` to `PipelineResult` type (AC: #3)
-  - [ ] In `src/pipeline/types.ts`, add `epicComplete?: boolean` to `PipelineResult` interface
+- [x] Task 3: Add `epicComplete` to `PipelineResult` type (AC: #3)
+  - [x] In `src/pipeline/types.ts`, add `epicComplete?: boolean` to `PipelineResult` interface
 
-- [ ] Task 4: Clear progress file on successful epic completion (AC: #5)
-  - [ ] In `src/pipeline/orchestrator.ts`, check if `epicComplete === true`
-  - [ ] If complete, call `clearProgress(verbose)` from `@/progress/progress-manager`
-  - [ ] Log: `Epic ${epicNumber}: Progress file cleared (clean state)`
+- [x] Task 4: Clear progress file on successful epic completion (AC: #5)
+  - [x] In `src/pipeline/orchestrator.ts`, check if `epicComplete === true`
+  - [x] If complete, call `clearProgress(verbose)` from `@/progress/progress-manager`
+  - [x] Log: `Epic ${epicNumber}: Progress file cleared (clean state)`
 
-- [ ] Task 5: Ensure exit code 0 on successful completion (AC: #4)
-  - [ ] Verify `runPipeline()` returns `success: true` when epic completes
-  - [ ] Verify CLI exits with code 0 when `result.success === true`
-  - [ ] This should already be implemented - verify existing behavior
+- [x] Task 5: Ensure exit code 0 on successful completion (AC: #4)
+  - [x] Verify `runPipeline()` returns `success: true` when epic completes
+  - [x] Verify CLI exits with code 0 when `result.success === true`
+  - [x] This should already be implemented - verify existing behavior
 
-- [ ] Task 6: Write comprehensive unit tests (AC: all)
-  - [ ] Create tests in `__tests__/sprint/status-manager.test.ts` for `checkEpicCompletion()`
-  - [ ] Test: returns true when all stories are `done`
-  - [ ] Test: returns false when any story is `backlog`
-  - [ ] Test: returns false when any story is `ready-for-dev`
-  - [ ] Test: returns false when any story is `in-progress`
-  - [ ] Test: returns false when any story is `review`
-  - [ ] Test: returns true when epic has no stories (edge case)
-  - [ ] Test: ignores epic entries (epic-1, epic-2) and retrospectives
-  - [ ] Add integration tests in `__tests__/pipeline/orchestrator.test.ts`
-  - [ ] Test: orchestrator sets `epicComplete: true` when all done
-  - [ ] Test: progress file is cleared on epic completion
+- [x] Task 6: Write comprehensive unit tests (AC: all)
+  - [x] Create tests in `__tests__/sprint/status-manager.test.ts` for `checkEpicCompletion()`
+  - [x] Test: returns true when all stories are `done`
+  - [x] Test: returns false when any story is `backlog`
+  - [x] Test: returns false when any story is `ready-for-dev`
+  - [x] Test: returns false when any story is `in-progress`
+  - [x] Test: returns false when any story is `review`
+  - [x] Test: returns true when epic has no stories (edge case)
+  - [x] Test: ignores epic entries (epic-1, epic-2) and retrospectives
+  - [x] Add integration tests in `__tests__/pipeline/orchestrator.test.ts`
+  - [x] Test: orchestrator sets `epicComplete: true` when all done
+  - [x] Test: progress file is cleared on epic completion
 
-- [ ] Task 7: Verify all modules compile and tests pass
-  - [ ] Run `bun run typecheck` - must pass
-  - [ ] Run `bun test` - all tests must pass
-  - [ ] Verify no `as` type casting used
-  - [ ] Verify no `!` non-null assertions used
-  - [ ] Verify no barrel files created
+- [x] Task 7: Verify all modules compile and tests pass
+  - [x] Run `bun run typecheck` - must pass
+  - [x] Run `bun test` - all tests must pass
+  - [x] Verify no `as` type casting used
+  - [x] Verify no `!` non-null assertions used
+  - [x] Verify no barrel files created
 
 ## Dev Notes
 
@@ -413,21 +413,21 @@ This story implements:
 ### Verification Checklist
 
 Before marking complete, verify:
-1. [ ] `checkEpicCompletion()` function created in `src/sprint/status-manager.ts`
-2. [ ] Function correctly identifies epic completion (all stories `done`)
-3. [ ] Function ignores epic entries and retrospectives
-4. [ ] Function handles edge case of no stories
-5. [ ] `epicComplete?: boolean` added to `PipelineResult` type
-6. [ ] Orchestrator checks epic completion after processing loop
-7. [ ] Orchestrator logs completion summary when epic is complete
-8. [ ] Orchestrator clears progress file on epic completion
-9. [ ] Pipeline returns `success: true` on successful completion
-10. [ ] All new code uses `@/` path alias for cross-module imports
-11. [ ] `bun run typecheck` passes with no errors
-12. [ ] `bun test` passes all tests (existing + new)
-13. [ ] No `as` type casting used anywhere
-14. [ ] No `!` non-null assertions used
-15. [ ] No barrel files created
+1. [x] `checkEpicCompletion()` function created in `src/sprint/status-manager.ts`
+2. [x] Function correctly identifies epic completion (all stories `done`)
+3. [x] Function ignores epic entries and retrospectives
+4. [x] Function handles edge case of no stories
+5. [x] `epicComplete?: boolean` added to `PipelineResult` type
+6. [x] Orchestrator checks epic completion after processing loop
+7. [x] Orchestrator logs completion summary when epic is complete
+8. [x] Orchestrator clears progress file on epic completion
+9. [x] Pipeline returns `success: true` on successful completion
+10. [x] All new code uses `@/` path alias for cross-module imports
+11. [x] `bun run typecheck` passes with no errors
+12. [x] `bun test` passes all tests (existing + new)
+13. [x] No `as` type casting used anywhere
+14. [x] No `!` non-null assertions used
+15. [x] No barrel files created
 
 ### References
 
@@ -447,10 +447,32 @@ Before marking complete, verify:
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### Debug Log References
 
 ### Completion Notes List
 
+- Implemented `checkEpicCompletion()` function in `src/sprint/status-manager.ts` using existing `parseStoryKey()` helper
+- Function correctly iterates through development_status entries and returns true only when all stories in the specified epic have status 'done'
+- Added `epicComplete?: boolean` to `PipelineResult` interface in `src/pipeline/types.ts`
+- Integrated epic completion check into orchestrator after main processing loop
+- Orchestrator logs "Epic N complete: X stories processed" when epic is complete
+- Orchestrator clears progress.txt file on successful epic completion (wrapped in try-catch for non-blocking behavior)
+- Added 11 new unit tests for `checkEpicCompletion()` covering all edge cases
+- Added 8 new integration tests for epic completion detection in orchestrator
+- All 382 tests pass, typecheck passes
+- No `as` type casting or `!` non-null assertions used
+- Used `@/` path aliases for all cross-module imports
+
 ### File List
+
+- src/sprint/status-manager.ts (modified - added checkEpicCompletion function and import for parseStoryKey)
+- src/pipeline/types.ts (modified - added epicComplete?: boolean to PipelineResult)
+- src/pipeline/orchestrator.ts (modified - integrated epic completion check, clearProgress on completion, epicComplete in result)
+- __tests__/sprint/status-manager.test.ts (modified - added 11 tests for checkEpicCompletion)
+- __tests__/pipeline/orchestrator.test.ts (modified - added 8 integration tests for epic completion detection)
+
+## Change Log
+
+- 2026-01-22: Implemented epic completion detection feature (Story 5.3)
