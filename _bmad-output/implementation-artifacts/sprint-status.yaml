@@ -42,12 +42,12 @@ development_status:
   epic-1: in-progress
   1-1-project-scaffolding: done
   1-2-core-error-logging-infrastructure: done
-  1-3-configuration-schema-loader: backlog
+  1-3-configuration-schema-loader: done
   epic-1-retrospective: optional
 
   # Epic 2: CLI & Sprint Status Reading
-  epic-2: backlog
-  2-1-cli-setup-with-run-command: backlog
+  epic-2: in-progress
+  2-1-cli-setup-with-run-command: ready-for-dev
   2-2-sprint-status-reader: backlog
   2-3-story-selector: backlog
   epic-2-retrospective: optional

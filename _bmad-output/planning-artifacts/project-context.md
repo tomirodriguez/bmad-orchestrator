@@ -36,6 +36,9 @@ const user = data as User
 const userResult = userSchema.safeParse(data)
 if (!userResult.success) throw new OrchestratorError('YAML_PARSE_ERROR', 'Invalid data')
 const user = userResult.data
+
+// GOOD - Allow "as const" since is not a type casting
+const status = 'pending' as const
 ```
 
 **NEVER use non-null assertion (`!`):**
@@ -85,7 +88,7 @@ throw new OrchestratorError('CLAUDE_SPAWN_FAILED', 'Failed to spawn Claude', { p
 throw new Error('Failed to spawn Claude')
 ```
 
-**Valid error codes:** `NO_STORIES`, `SPRINT_STATUS_NOT_FOUND`, `CLAUDE_SPAWN_FAILED`, `PHASE_TIMEOUT`, `YAML_PARSE_ERROR`
+**Valid error codes:** `NO_STORIES`, `SPRINT_STATUS_NOT_FOUND`, `CLAUDE_SPAWN_FAILED`, `PHASE_TIMEOUT`, `YAML_PARSE_ERROR`, `CONFIG_INVALID`
 
 ### Logging Rules
 
