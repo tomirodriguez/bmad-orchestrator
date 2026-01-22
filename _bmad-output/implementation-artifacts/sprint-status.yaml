@@ -41,7 +41,7 @@ development_status:
   # Epic 1: Project Foundation & Core Infrastructure
   epic-1: in-progress
   1-1-project-scaffolding: done
-  1-2-core-error-logging-infrastructure: review
+  1-2-core-error-logging-infrastructure: done
   1-3-configuration-schema-loader: backlog
   epic-1-retrospective: optional
 

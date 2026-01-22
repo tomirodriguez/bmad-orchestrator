@@ -1,6 +1,6 @@
 # Story 1.2: Core Error & Logging Infrastructure
 
-Status: review
+Status: done
 
 ## Story
 
@@ -306,13 +306,24 @@ N/A - No debug issues encountered
 - Implemented `OrchestratorError` class in `src/errors.ts` with typed `ErrorCode` union type containing all 5 required error codes
 - Created leveled logger in `src/logger.ts` with `info()`, `warn()`, `error()`, `debug()` methods using `[LEVEL][HH:MM:SS] Message` format
 - Defined shared types in `src/types.ts`: `Phase`, `StoryStatus`, `Story`, `PipelineConfig`
-- Wrote comprehensive unit tests for errors module (8 tests)
+- Wrote comprehensive unit tests for errors module (5 tests)
 - Wrote comprehensive unit tests for logger module (6 tests)
-- All 22 tests pass, typecheck passes
+- Wrote unit tests for types module (5 tests)
+- All 24 tests pass, typecheck passes
 - No `as` type casting used
 - No `!` non-null assertions used
 - No barrel files created
 - Used direct imports with `@/` path alias
+
+### Code Review Fixes Applied (2026-01-22)
+
+**HIGH Issues Fixed:**
+- `src/cli.ts`: Replaced `console.log` with `log.info()` to comply with project-context.md logging rules
+
+**MEDIUM Issues Fixed:**
+- `__tests__/logger.test.ts`: Removed `as` type casting, replaced with proper type guard
+- `__tests__/errors.test.ts`: Replaced 5 trivial ErrorCode tests with 2 meaningful tests that verify actual OrchestratorError behavior
+- `__tests__/types.test.ts`: Created new test file with 5 tests verifying all exported types are usable
 
 ### File List
 
@@ -322,8 +333,15 @@ N/A - No debug issues encountered
 - `src/types.ts`
 - `__tests__/errors.test.ts`
 - `__tests__/logger.test.ts`
+- `__tests__/types.test.ts` (added in code review)
+
+**Modified files (code review):**
+- `src/cli.ts` - Fixed console.log violation
+- `__tests__/logger.test.ts` - Fixed `as` type casting
+- `__tests__/errors.test.ts` - Replaced trivial tests with meaningful ones
 
 ## Change Log
 
 - 2026-01-22: Story 1.2 implemented - Core error handling (OrchestratorError), leveled logger, and shared types created with full test coverage
+- 2026-01-22: Code review completed - Fixed 1 HIGH (console.log violation), 3 MEDIUM issues (as casting, trivial tests, missing types.test.ts). All 24 tests pass.
 
