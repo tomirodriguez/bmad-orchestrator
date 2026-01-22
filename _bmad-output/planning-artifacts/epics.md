@@ -45,11 +45,10 @@ This document provides the complete epic and story breakdown for bmad-orchestrat
 - FR16: El sistema puede terminar todos los procesos hijos cuando el orchestrator termina
 - FR17: El sistema puede detectar cuando un proceso de Claude Code ha terminado
 
-**CLI Interface (FR18-21):**
+**CLI Interface (FR18-20):**
 - FR18: El usuario puede ejecutar el comando `run` para iniciar el pipeline
 - FR19: El usuario puede especificar una epic con `--epic <n>`
 - FR20: El usuario puede especificar story inicial con `--from-story <key>`
-- FR21: El usuario puede habilitar preparación de epic con `--with-epic-prep`
 
 **Version Control Integration (FR22-23):**
 - FR22: El sistema puede crear un commit automático después de completar cada story
@@ -136,7 +135,6 @@ This document provides the complete epic and story breakdown for bmad-orchestrat
 | FR18 | Epic 2 | Run command |
 | FR19 | Epic 2 | --epic flag |
 | FR20 | Epic 5 | --from-story flag |
-| FR21 | Epic 5 | --with-epic-prep flag |
 | FR22 | Epic 5 | Auto-commit per story |
 | FR23 | Epic 5 | Generate commit messages |
 | FR24 | Epic 3 | Phase start messages |
@@ -167,8 +165,8 @@ Pausar, resumir, y nunca perder progreso.
 
 ### Epic 5: Version Control & Full CLI Polish
 Obtener auto-commits por story y usar todas las opciones del CLI.
-**FRs covered:** FR8, FR9, FR20-23
-**Includes:** Auto-commit, commit messages, `--from-story`, `--with-epic-prep`, update sprint-status.yaml, epic completion detection
+**FRs covered:** FR8, FR9, FR20, FR22-23
+**Includes:** Auto-commit, commit messages, `--from-story`, update sprint-status.yaml, epic completion detection
 
 ---
 
@@ -507,7 +505,7 @@ So that **the pipeline exits cleanly with a summary**.
 
 As a **developer**,
 I want **additional CLI options for flexible pipeline control**,
-So that **I can start from a specific story or enable epic preparation**.
+So that **I can start from a specific story**.
 
 **Acceptance Criteria:**
 
@@ -515,8 +513,6 @@ So that **I can start from a specific story or enable epic preparation**.
 **When** additional CLI flags are added
 **Then** `--from-story <key>` starts processing from specific story (e.g., `--from-story 1-3`)
 **And** `--from-story` skips stories before the specified one
-**And** `--with-epic-prep` enables epic context preparation before first story
-**And** epic prep loads epic summary and passes to Claude Code as context
 **And** invalid story key shows error with available story keys
 **And** `--help` documents all available flags
 
