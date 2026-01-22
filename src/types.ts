@@ -24,13 +24,5 @@ export interface Story {
   status: StoryStatus
 }
 
-/**
- * Configuration for pipeline execution
- */
-export interface PipelineConfig {
-  epicNumber: number
-  verbose: boolean
-  onError: 'abort' | 'retry' | 'skip'
-  fromStory?: string
-  withEpicPrep?: boolean
-}
+// PipelineConfig is exported from @/config/schema (Zod-inferred type is source of truth)
+// Import from there: import { PipelineConfig } from '@/config/schema'

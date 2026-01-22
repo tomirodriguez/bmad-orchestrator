@@ -1,0 +1,5 @@
+epicNumber: 3
+verbose: true
+onError: retry
+fromStory: "1-2"
+withEpicPrep: false

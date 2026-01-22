@@ -34,6 +34,7 @@ describe('ErrorCode with OrchestratorError', () => {
     'CLAUDE_SPAWN_FAILED',
     'PHASE_TIMEOUT',
     'YAML_PARSE_ERROR',
+    'CONFIG_INVALID',
   ]
 
   test('all error codes can be used with OrchestratorError', () => {
@@ -52,13 +53,11 @@ describe('ErrorCode with OrchestratorError', () => {
 
     try {
       testError()
-      expect(true).toBe(false) // Should not reach here
+      throw new Error('Expected testError to throw but it did not')
     } catch (err) {
-      expect(err instanceof OrchestratorError).toBe(true)
-      if (err instanceof OrchestratorError) {
-        expect(err.code).toBe('NO_STORIES')
-        expect(err.context).toEqual({ epic: 1 })
-      }
+      if (!(err instanceof OrchestratorError)) throw err
+      expect(err.code).toBe('NO_STORIES')
+      expect(err.context).toEqual({ epic: 1 })
     }
   })
 })

@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'CLAUDE_SPAWN_FAILED'
   | 'PHASE_TIMEOUT'
   | 'YAML_PARSE_ERROR'
+  | 'CONFIG_INVALID'
 
 /**
  * Custom error class for the orchestrator with typed error codes

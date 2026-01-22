@@ -1,0 +1,3 @@
+epicNumber: 1
+  verbose: true  # invalid indentation
+onError abort

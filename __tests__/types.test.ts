@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'bun:test'
-import type { Phase, StoryStatus, Story, PipelineConfig } from '@/types'
+import type { Phase, StoryStatus, Story } from '@/types'
+import type { PipelineConfig } from '@/config/schema'
 
 describe('types', () => {
   test('Story interface can be instantiated with required fields', () => {
