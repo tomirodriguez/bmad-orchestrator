@@ -1,4 +1,6 @@
 import { log } from '@/logger'
+import { getErrorCode } from '@/errors'
+import { releaseLockSync } from '@/progress/lock-manager'
 
 /**
  * Set of PIDs for all spawned child processes
@@ -63,6 +65,9 @@ export function cleanup(): void {
   if (cleanupInProgress) return
   cleanupInProgress = true
 
+  // Release lock first (synchronous - safe for signal handlers)
+  releaseLockSync()
+
   const count = childPids.size
   if (count === 0) {
     log.info('No child processes to clean up')
@@ -78,15 +83,13 @@ export function cleanup(): void {
       log.info(`Sent SIGTERM to PID ${pid}`)
     } catch (error: unknown) {
       // Handle process already dead (ESRCH) or no permission (EPERM)
-      if (error instanceof Error && 'code' in error) {
-        const errnoError = error as { code?: string }
-        if (errnoError.code === 'ESRCH') {
-          log.warn(`Process ${pid} already terminated (ESRCH)`)
-        } else if (errnoError.code === 'EPERM') {
-          log.error(`No permission to terminate PID ${pid} (EPERM)`)
-        } else {
-          log.error(`Failed to terminate PID ${pid}: ${error.message}`)
-        }
+      const code = getErrorCode(error)
+      if (code === 'ESRCH') {
+        log.warn(`Process ${pid} already terminated (ESRCH)`)
+      } else if (code === 'EPERM') {
+        log.error(`No permission to terminate PID ${pid} (EPERM)`)
+      } else if (error instanceof Error) {
+        log.error(`Failed to terminate PID ${pid}: ${error.message}`)
       } else {
         log.error(`Failed to terminate PID ${pid}: ${String(error)}`)
       }

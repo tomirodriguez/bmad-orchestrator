@@ -3,6 +3,7 @@ import { OrchestratorError } from '@/errors'
 import { readSprintStatus } from '@/sprint/status-manager'
 import { getNextStory } from '@/sprint/story-selector'
 import { saveProgress } from '@/progress/progress-manager'
+import { acquireLock, releaseLock } from '@/progress/lock-manager'
 import type { ProgressState } from '@/progress/types'
 import { executeCreateStory } from './create-story'
 import { executeDevStory } from './dev-story'
@@ -111,105 +112,113 @@ export async function runPipeline(
   const errors: StoryError[] = []
   let storiesProcessed = 0
 
-  log.info(`Epic ${epicNumber}: Starting...`)
+  // Acquire lock before any processing
+  await acquireLock(verbose)
 
-  // Read sprint status
-  const status = await readSprintStatus(undefined, verbose)
+  try {
+    log.info(`Epic ${epicNumber}: Starting...`)
 
-  // Phase options to pass to handlers
-  const phaseOptions: PhaseOptions = { verbose, cwd }
+    // Read sprint status
+    const status = await readSprintStatus(undefined, verbose)
 
-  // Main processing loop
-  while (true) {
-    // Get next story to process
-    const story = getNextStory(status, epicNumber, verbose)
+    // Phase options to pass to handlers
+    const phaseOptions: PhaseOptions = { verbose, cwd }
 
-    if (!story) {
-      log.info(`Epic ${epicNumber}: No more backlog stories`)
-      break
-    }
+    // Main processing loop
+    while (true) {
+      // Get next story to process
+      const story = getNextStory(status, epicNumber, verbose)
 
-    const storyKey = story.key
-
-    try {
-      if (onError === 'retry') {
-        // Wrap each phase with retry logic
-        log.info(`Story ${storyKey}: Create Story phase`)
-        await executePhaseWithRetry(
-          () => executeCreateStory(storyKey, phaseOptions),
-          storyKey,
-          'create-story',
-          verbose
-        )
-        log.info(`Story ${storyKey}: Dev Story phase`)
-        await executePhaseWithRetry(
-          () => executeDevStory(storyKey, phaseOptions),
-          storyKey,
-          'dev-story',
-          verbose
-        )
-        log.info(`Story ${storyKey}: Code Review phase`)
-        await executePhaseWithRetry(
-          () => executeCodeReview(storyKey, phaseOptions),
-          storyKey,
-          'code-review',
-          verbose
-        )
-        log.info(`Story ${storyKey}: ✓ Complete`)
-      } else {
-        // No retry - direct execution
-        await processStory(storyKey, phaseOptions)
-      }
-
-      storiesProcessed++
-
-      // Save progress after each story completes
-      const progressState: ProgressState = {
-        epicNumber,
-        lastCompletedStoryKey: storyKey,
-        currentPhase: null, // Between stories
-        timestamp: new Date().toISOString(),
-        storiesCompleted: storiesProcessed,
-      }
-      await saveProgress(progressState, verbose)
-
-      // Re-read sprint status for next iteration
-      // (story status may have been updated by the workflow)
-      const updatedStatus = await readSprintStatus(undefined, verbose)
-      Object.assign(status, updatedStatus)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      const contextPhase =
-        error instanceof OrchestratorError ? error.context?.phase : undefined
-      const errorPhase: Phase = isValidPhase(contextPhase) ? contextPhase : 'create-story'
-
-      errors.push({
-        storyKey,
-        phase: errorPhase,
-        message,
-      })
-
-      if (onError === 'abort') {
-        log.error(`Story ${storyKey}: Pipeline aborted due to error`)
+      if (!story) {
+        log.info(`Epic ${epicNumber}: No more backlog stories`)
         break
       }
 
-      if (onError === 'skip') {
-        log.warn(`Story ${storyKey}: Phase failed, skipping to next story...`)
-        // Continue to next iteration
+      const storyKey = story.key
+
+      try {
+        if (onError === 'retry') {
+          // Wrap each phase with retry logic
+          log.info(`Story ${storyKey}: Create Story phase`)
+          await executePhaseWithRetry(
+            () => executeCreateStory(storyKey, phaseOptions),
+            storyKey,
+            'create-story',
+            verbose
+          )
+          log.info(`Story ${storyKey}: Dev Story phase`)
+          await executePhaseWithRetry(
+            () => executeDevStory(storyKey, phaseOptions),
+            storyKey,
+            'dev-story',
+            verbose
+          )
+          log.info(`Story ${storyKey}: Code Review phase`)
+          await executePhaseWithRetry(
+            () => executeCodeReview(storyKey, phaseOptions),
+            storyKey,
+            'code-review',
+            verbose
+          )
+          log.info(`Story ${storyKey}: ✓ Complete`)
+        } else {
+          // No retry - direct execution
+          await processStory(storyKey, phaseOptions)
+        }
+
+        storiesProcessed++
+
+        // Save progress after each story completes
+        const progressState: ProgressState = {
+          epicNumber,
+          lastCompletedStoryKey: storyKey,
+          currentPhase: null, // Between stories
+          timestamp: new Date().toISOString(),
+          storiesCompleted: storiesProcessed,
+        }
+        await saveProgress(progressState, verbose)
+
+        // Re-read sprint status for next iteration
+        // (story status may have been updated by the workflow)
+        const updatedStatus = await readSprintStatus(undefined, verbose)
+        Object.assign(status, updatedStatus)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        const contextPhase =
+          error instanceof OrchestratorError ? error.context?.phase : undefined
+        const errorPhase: Phase = isValidPhase(contextPhase) ? contextPhase : 'create-story'
+
+        errors.push({
+          storyKey,
+          phase: errorPhase,
+          message,
+        })
+
+        if (onError === 'abort') {
+          log.error(`Story ${storyKey}: Pipeline aborted due to error`)
+          break
+        }
+
+        if (onError === 'skip') {
+          log.warn(`Story ${storyKey}: Phase failed, skipping to next story...`)
+          // Continue to next iteration
+        }
       }
     }
-  }
 
-  const durationMs = Date.now() - startTime
-  const success = errors.length === 0 || (onError === 'skip' && storiesProcessed > 0)
+    const durationMs = Date.now() - startTime
+    const success = errors.length === 0 || (onError === 'skip' && storiesProcessed > 0)
 
-  log.info(`Epic ${epicNumber}: Pipeline complete (${storiesProcessed} stories, ${durationMs}ms)`)
+    log.info(`Epic ${epicNumber}: Pipeline complete (${storiesProcessed} stories, ${durationMs}ms)`)
 
-  return {
-    storiesProcessed,
-    success,
-    errors,
-    durationMs,
+    return {
+      storiesProcessed,
+      success,
+      errors,
+      durationMs,
+    }
+  } finally {
+    // Always release lock, even on error
+    await releaseLock(verbose)
   }
 }

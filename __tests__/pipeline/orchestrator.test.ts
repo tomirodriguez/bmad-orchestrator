@@ -1,14 +1,27 @@
 import { describe, test, expect, mock, spyOn, beforeEach, afterEach } from 'bun:test'
+import { unlinkSync, existsSync } from 'node:fs'
 import { runPipeline } from '@/pipeline/orchestrator'
 import * as statusManager from '@/sprint/status-manager'
 import * as storySelector from '@/sprint/story-selector'
 import * as createStory from '@/pipeline/create-story'
 import * as devStory from '@/pipeline/dev-story'
 import * as codeReview from '@/pipeline/code-review'
+import * as lockManager from '@/progress/lock-manager'
 import * as logger from '@/logger'
 import { OrchestratorError } from '@/errors'
 import type { SprintStatus, Story } from '@/sprint/types'
 import type { PhaseResult } from '@/pipeline/types'
+
+const LOCK_FILE = '.bmad-orchestrator.lock'
+
+function cleanupLockFile(): void {
+  try {
+    if (existsSync(LOCK_FILE)) unlinkSync(LOCK_FILE)
+    if (existsSync(`${LOCK_FILE}.tmp`)) unlinkSync(`${LOCK_FILE}.tmp`)
+  } catch {
+    // Ignore cleanup errors
+  }
+}
 
 /**
  * Creates a mock SprintStatus object
@@ -60,16 +73,26 @@ describe('pipeline/orchestrator', () => {
   let executeCreateStorySpy: ReturnType<typeof spyOn>
   let executeDevStorySpy: ReturnType<typeof spyOn>
   let executeCodeReviewSpy: ReturnType<typeof spyOn>
+  let acquireLockSpy: ReturnType<typeof spyOn>
+  let releaseLockSpy: ReturnType<typeof spyOn>
   let logInfoSpy: ReturnType<typeof spyOn>
   let logWarnSpy: ReturnType<typeof spyOn>
 
   beforeEach(() => {
+    // Clean up any leftover lock files
+    cleanupLockFile()
+
     // Set up spies on module functions
     readSprintStatusSpy = spyOn(statusManager, 'readSprintStatus')
     getNextStorySpy = spyOn(storySelector, 'getNextStory')
     executeCreateStorySpy = spyOn(createStory, 'executeCreateStory')
     executeDevStorySpy = spyOn(devStory, 'executeDevStory')
     executeCodeReviewSpy = spyOn(codeReview, 'executeCodeReview')
+
+    // Mock lock manager to avoid file system issues between tests
+    acquireLockSpy = spyOn(lockManager, 'acquireLock').mockResolvedValue(undefined)
+    releaseLockSpy = spyOn(lockManager, 'releaseLock').mockResolvedValue(undefined)
+
     logInfoSpy = spyOn(logger.log, 'info')
     logWarnSpy = spyOn(logger.log, 'warn')
   })
@@ -81,8 +104,13 @@ describe('pipeline/orchestrator', () => {
     executeCreateStorySpy.mockRestore()
     executeDevStorySpy.mockRestore()
     executeCodeReviewSpy.mockRestore()
+    acquireLockSpy.mockRestore()
+    releaseLockSpy.mockRestore()
     logInfoSpy.mockRestore()
     logWarnSpy.mockRestore()
+
+    // Clean up lock file after each test
+    cleanupLockFile()
   })
 
   describe('runPipeline', () => {
