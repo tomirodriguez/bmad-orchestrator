@@ -88,7 +88,7 @@ throw new OrchestratorError('CLAUDE_SPAWN_FAILED', 'Failed to spawn Claude', { p
 throw new Error('Failed to spawn Claude')
 ```
 
-**Valid error codes:** `NO_STORIES`, `SPRINT_STATUS_NOT_FOUND`, `CLAUDE_SPAWN_FAILED`, `PHASE_TIMEOUT`, `YAML_PARSE_ERROR`, `CONFIG_INVALID`
+**Valid error codes:** `NO_STORIES`, `SPRINT_STATUS_NOT_FOUND`, `CLAUDE_SPAWN_FAILED`, `PHASE_TIMEOUT`, `YAML_PARSE_ERROR`, `CONFIG_INVALID`, `INVALID_EPIC_NUMBER`
 
 ### Logging Rules
 
