@@ -373,7 +373,12 @@ export async function runPipeline(
 
         // Auto-commit after successful story completion (non-critical)
         if (!noCommit) {
-          await commitStory(storyKey, story.title, verbose)
+          try {
+            await commitStory(storyKey, story.title, verbose)
+          } catch (commitError) {
+            const commitMessage = commitError instanceof Error ? commitError.message : String(commitError)
+            log.warn(`Auto-commit failed: ${commitMessage}`)
+          }
         }
 
         storiesProcessed++

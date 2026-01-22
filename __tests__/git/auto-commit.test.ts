@@ -84,9 +84,14 @@ describe('git/auto-commit', () => {
   })
 
   describe('commit message format', () => {
-    test('commit message follows feat(story-X-Y): Title format', () => {
-      // Test the expected format directly since we can inspect the log call
-      // The actual commit would use: feat(story-5-2-auto-commit): Auto-Commit per Story
+    test('commit message follows feat(story-X-Y): Title format', async () => {
+      // Verify the log.debug call contains the correct message format
+      await commitStory('5-2-auto-commit', 'Auto-Commit per Story', true)
+
+      expect(logDebugSpy).toHaveBeenCalledWith(
+        'Creating commit: feat(story-5-2-auto-commit): Auto-Commit per Story',
+        true
+      )
     })
   })
 

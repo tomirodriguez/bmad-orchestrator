@@ -39,19 +39,19 @@ export async function commitStory(
     })
     await commitProc.exited
 
+    // Read both streams before checking exit code to avoid buffer issues
+    const stdoutText = await new Response(commitProc.stdout).text()
+    const stderrText = await new Response(commitProc.stderr).text()
+
     if (commitProc.exitCode !== 0) {
-      const stderrText = await new Response(commitProc.stderr).text()
-      // Check if "nothing to commit" - this is not an error
-      if (stderrText.includes('nothing to commit')) {
+      // Check if "nothing to commit" - this is not an error (message is in stdout, not stderr)
+      if (stdoutText.includes('nothing to commit')) {
         log.debug('No changes to commit', verbose)
         return null
       }
-      log.warn(`Git commit failed: ${stderrText}`)
+      log.warn(`Git commit failed: ${stderrText || stdoutText}`)
       return null
     }
-
-    // Extract commit hash
-    const stdoutText = await new Response(commitProc.stdout).text()
     const hashMatch = stdoutText.match(/\[[\w-]+\s+([a-f0-9]{7,40})\]/)
     const hash = hashMatch?.[1] ?? null
 
