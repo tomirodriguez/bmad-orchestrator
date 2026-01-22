@@ -31,6 +31,7 @@ describe('pipeline/dev-story', () => {
         stdout: '<promise>COMPLETE</promise>',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeDevStory('2-3-story-selector')
@@ -50,6 +51,7 @@ describe('pipeline/dev-story', () => {
         stdout: '<promise>COMPLETE</promise>',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeDevStory('2-3-story-selector', { storyFilePath: '/custom/path/story.md' })
@@ -68,6 +70,7 @@ describe('pipeline/dev-story', () => {
         stdout: 'output content',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       const result = await executeDevStory('2-3-story-selector')
@@ -88,6 +91,7 @@ describe('pipeline/dev-story', () => {
         stdout: '',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeDevStory('2-3-story-selector')
@@ -103,6 +107,7 @@ describe('pipeline/dev-story', () => {
         stdout: '',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeDevStory('2-3-story-selector')
@@ -120,6 +125,7 @@ describe('pipeline/dev-story', () => {
         stdout: '',
         stderr: 'error message',
         exitCode: 1,
+        timedOut: false,
       })
 
       const error = await executeDevStory('2-3-story-selector').catch((e: unknown) => e)
@@ -139,6 +145,7 @@ describe('pipeline/dev-story', () => {
         stdout: '',
         stderr: '',
         exitCode: 1,
+        timedOut: false,
       })
 
       await executeDevStory('2-3-story-selector').catch(() => {})
@@ -156,6 +163,7 @@ describe('pipeline/dev-story', () => {
         stdout: '',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeDevStory('test-story', { verbose: true })
@@ -174,6 +182,7 @@ describe('pipeline/dev-story', () => {
         stdout: '',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeDevStory('test-story', { cwd: '/custom/path' })
@@ -192,6 +201,7 @@ describe('pipeline/dev-story', () => {
         stdout: '',
         stderr: 'stderr content',
         exitCode: 42,
+        timedOut: false,
       })
 
       const error = await executeDevStory('test-story').catch((e: unknown) => e)

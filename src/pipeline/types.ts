@@ -28,8 +28,6 @@ export interface PhaseResult {
 export interface PhaseOptions {
   /** Enable verbose output */
   verbose?: boolean
-  /** Stream Claude Code output to console in real-time */
-  streamOutput?: boolean
   /** Working directory for Claude Code */
   cwd?: string
   /** Path to the story file (for dev-story and code-review) */
@@ -42,8 +40,6 @@ export interface PhaseOptions {
 export interface PipelineOptions {
   /** Enable verbose output */
   verbose?: boolean
-  /** Stream Claude Code output to console in real-time */
-  streamOutput?: boolean
   /** Error handling mode */
   onError?: ErrorMode
   /** Working directory for Claude Code */

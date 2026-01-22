@@ -2,35 +2,42 @@ import { log } from '@/logger'
 import { OrchestratorError } from '@/errors'
 import { registerProcess, unregisterProcess } from './process-manager'
 import type { ClaudeExecuteOptions, ClaudeExecuteResult } from './types'
+import { DEFAULT_CLAUDE_TIMEOUT_MS } from './types'
 
 /**
- * Consumes a ReadableStream, optionally streaming to console in real-time
+ * Consumes a ReadableStream and returns its content as a string
  *
  * @param stream - The ReadableStream to consume
- * @param streamToConsole - Whether to write chunks to stdout in real-time
  * @returns Promise resolving to the complete output string
  */
-async function consumeStream(
-  stream: ReadableStream<Uint8Array> | null,
-  streamToConsole = false
-): Promise<string> {
+async function consumeStream(stream: ReadableStream<Uint8Array> | null): Promise<string> {
   if (!stream) return ''
 
   const decoder = new TextDecoder()
   const chunks: string[] = []
-  const writer = streamToConsole ? Bun.stdout.writer() : null
 
   for await (const chunk of stream) {
     const text = decoder.decode(chunk, { stream: true })
     chunks.push(text)
-
-    if (writer) {
-      writer.write(chunk)
-      writer.flush()
-    }
   }
 
   return chunks.join('')
+}
+
+/**
+ * Creates a timeout promise that rejects after the specified duration
+ *
+ * @param ms - Timeout duration in milliseconds
+ * @param onTimeout - Callback to execute when timeout occurs (e.g., to kill process)
+ * @returns Promise that rejects with 'TIMEOUT' after the specified duration
+ */
+function createTimeoutPromise(ms: number, onTimeout: () => void): Promise<never> {
+  return new Promise((_, reject) => {
+    setTimeout(() => {
+      onTimeout()
+      reject(new Error('TIMEOUT'))
+    }, ms)
+  })
 }
 
 /**
@@ -45,18 +52,12 @@ export async function executeClaudeCode(
   prompt: string,
   options: ClaudeExecuteOptions = {}
 ): Promise<ClaudeExecuteResult> {
-  const { cwd = process.cwd(), verbose = false, streamOutput = false } = options
+  const { cwd = process.cwd(), verbose = false, timeout = DEFAULT_CLAUDE_TIMEOUT_MS } = options
 
   log.info('Spawning Claude Code...')
   log.debug(`Prompt: ${prompt.slice(0, 100)}${prompt.length > 100 ? '...' : ''}`, verbose)
 
-  const args = [
-    'claude',
-    '--print',
-    '--dangerously-skip-permissions',
-    '-p',
-    prompt,
-  ]
+  const args = ['claude', '--print', '--dangerously-skip-permissions', '-p', prompt]
 
   let proc: ReturnType<typeof Bun.spawn>
 
@@ -89,34 +90,97 @@ export async function executeClaudeCode(
   const stdoutStream = proc.stdout instanceof ReadableStream ? proc.stdout : null
   const stderrStream = proc.stderr instanceof ReadableStream ? proc.stderr : null
 
-  // Consume streams - stdout can stream to console, stderr is usually small
-  const [stdout, stderr, exitCode] = await Promise.all([
-    consumeStream(stdoutStream, streamOutput),
-    consumeStream(stderrStream, false),
-    proc.exited,
-  ])
+  let timedOut = false
+  let exitCode: number
 
-  // Unregister PID after exit
-  unregisterProcess(pid)
+  try {
+    // Race between process exit and timeout
+    // Start consuming streams immediately to prevent pipe buffer deadlock
+    const stdoutPromise = consumeStream(stdoutStream)
+    const stderrPromise = consumeStream(stderrStream)
 
-  // Log output if verbose and not already streamed
-  if (verbose && stdout && !streamOutput) {
-    log.debug(`Claude stdout:\n${stdout}`, true)
-  }
-  if (stderr) {
-    log.warn(`Claude stderr: ${stderr}`)
-  }
+    // Wait for process to exit OR timeout
+    exitCode = await Promise.race([
+      proc.exited,
+      createTimeoutPromise(timeout, () => {
+        timedOut = true
+        log.warn(`Claude Code timed out after ${timeout}ms, killing process...`)
+        try {
+          proc.kill('SIGTERM')
+        } catch {
+          // Process may have already exited
+        }
+      }),
+    ])
 
-  // Determine success based on exit code only
-  // Claude Code doesn't emit completion markers - success is determined by exit code
-  const success = exitCode === 0
+    // Get stream contents (should be available now that process exited)
+    const [stdout, stderr] = await Promise.all([stdoutPromise, stderrPromise])
 
-  log.info(`Claude Code exited (code: ${exitCode})`)
+    // Unregister PID after exit
+    unregisterProcess(pid)
 
-  return {
-    success,
-    stdout,
-    stderr,
-    exitCode,
+    // Log output if verbose
+    if (verbose && stdout) {
+      log.debug(`Claude stdout:\n${stdout}`, true)
+    }
+    if (stderr) {
+      log.warn(`Claude stderr: ${stderr}`)
+    }
+
+    // Determine success based on exit code only
+    const success = exitCode === 0 && !timedOut
+
+    log.info(`Claude Code exited (code: ${exitCode}${timedOut ? ', timed out' : ''})`)
+
+    return {
+      success,
+      stdout,
+      stderr,
+      exitCode,
+      timedOut,
+    }
+  } catch (error) {
+    // Handle timeout error
+    if (error instanceof Error && error.message === 'TIMEOUT') {
+      // Wait for process to actually exit after SIGTERM
+      try {
+        exitCode = await Promise.race([
+          proc.exited,
+          new Promise<number>((resolve) => setTimeout(() => resolve(-1), 5000)),
+        ])
+      } catch {
+        exitCode = -1
+      }
+
+      // Try to consume any remaining output
+      let stdout = ''
+      let stderr = ''
+      try {
+        const results = await Promise.race([
+          Promise.all([consumeStream(stdoutStream), consumeStream(stderrStream)]),
+          new Promise<[string, string]>((resolve) => setTimeout(() => resolve(['', '']), 1000)),
+        ])
+        stdout = results[0]
+        stderr = results[1]
+      } catch {
+        // Ignore stream consumption errors on timeout
+      }
+
+      unregisterProcess(pid)
+
+      log.info(`Claude Code killed due to timeout (exit: ${exitCode})`)
+
+      return {
+        success: false,
+        stdout,
+        stderr,
+        exitCode,
+        timedOut: true,
+      }
+    }
+
+    // Re-throw other errors
+    unregisterProcess(pid)
+    throw error
   }
 }

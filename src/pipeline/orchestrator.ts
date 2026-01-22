@@ -244,7 +244,7 @@ export async function runPipeline(
   epicNumber: number,
   options: PipelineOptions = {}
 ): Promise<PipelineResult> {
-  const { verbose = false, streamOutput = false, onError = 'abort', cwd, resume = false, noCommit = false } = options
+  const { verbose = false, onError = 'abort', cwd, resume = false, noCommit = false } = options
   const startTime = Date.now()
   const errors: StoryError[] = []
   let storiesProcessed = 0
@@ -301,7 +301,7 @@ export async function runPipeline(
     const status = await readSprintStatus(undefined, verbose)
 
     // Phase options to pass to handlers
-    const phaseOptions: PhaseOptions = { verbose, streamOutput, cwd }
+    const phaseOptions: PhaseOptions = { verbose, cwd }
 
     // Get all stories for the epic
     const allStories = getStoriesForEpic(status, epicNumber)

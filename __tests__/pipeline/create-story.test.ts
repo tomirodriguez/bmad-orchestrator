@@ -31,6 +31,7 @@ describe('pipeline/create-story', () => {
         stdout: '<promise>COMPLETE</promise>',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeCreateStory('2-3-story-selector')
@@ -49,6 +50,7 @@ describe('pipeline/create-story', () => {
         stdout: 'output content',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       const result = await executeCreateStory('2-3-story-selector')
@@ -69,6 +71,7 @@ describe('pipeline/create-story', () => {
         stdout: '',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeCreateStory('2-3-story-selector')
@@ -84,6 +87,7 @@ describe('pipeline/create-story', () => {
         stdout: '',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeCreateStory('2-3-story-selector')
@@ -101,6 +105,7 @@ describe('pipeline/create-story', () => {
         stdout: '',
         stderr: 'error message',
         exitCode: 1,
+        timedOut: false,
       })
 
       const error = await executeCreateStory('2-3-story-selector').catch((e: unknown) => e)
@@ -120,6 +125,7 @@ describe('pipeline/create-story', () => {
         stdout: '',
         stderr: '',
         exitCode: 1,
+        timedOut: false,
       })
 
       await executeCreateStory('2-3-story-selector').catch(() => {})
@@ -137,6 +143,7 @@ describe('pipeline/create-story', () => {
         stdout: '',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeCreateStory('test-story', { verbose: true })
@@ -155,6 +162,7 @@ describe('pipeline/create-story', () => {
         stdout: '',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       })
 
       await executeCreateStory('test-story', { cwd: '/custom/path' })
@@ -173,6 +181,7 @@ describe('pipeline/create-story', () => {
         stdout: '',
         stderr: 'stderr content',
         exitCode: 42,
+        timedOut: false,
       })
 
       const error = await executeCreateStory('test-story').catch((e: unknown) => e)

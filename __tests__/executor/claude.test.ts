@@ -56,14 +56,10 @@ describe('executor/claude', () => {
   describe('ClaudeExecuteResult', () => {
     test('result interface has expected shape', async () => {
       // Import types to verify they exist
-      const { ClaudeExecuteResult } = await import('@/executor/types') as {
-        ClaudeExecuteResult: {
-          success: boolean
-          stdout: string
-          stderr: string
-          exitCode: number
-        }
-      }
+      const types = await import('@/executor/types')
+
+      // Verify the type exists by checking the module has expected exports
+      expect(types).toHaveProperty('DEFAULT_CLAUDE_TIMEOUT_MS')
 
       // Create a mock result to verify the shape
       const mockResult = {
@@ -71,12 +67,14 @@ describe('executor/claude', () => {
         stdout: 'output',
         stderr: '',
         exitCode: 0,
+        timedOut: false,
       }
 
       expect(mockResult.success).toBe(true)
       expect(mockResult.stdout).toBe('output')
       expect(mockResult.stderr).toBe('')
       expect(mockResult.exitCode).toBe(0)
+      expect(mockResult.timedOut).toBe(false)
     })
   })
 })

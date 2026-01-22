@@ -11,7 +11,6 @@ import packageJson from '../package.json'
 interface RunOptions {
   epic: string
   verbose: boolean
-  stream: boolean
   onError: 'abort' | 'retry' | 'skip'
   resume: boolean
   noCommit: boolean
@@ -49,7 +48,6 @@ program
   .description('Run the orchestration pipeline for an epic')
   .requiredOption('-e, --epic <number>', 'Epic number to process')
   .option('-v, --verbose', 'Enable verbose debug output', false)
-  .option('-s, --stream', 'Stream Claude Code output in real-time', false)
   .option(
     '--on-error <mode>',
     'Error handling mode (abort, retry, skip)',
@@ -71,13 +69,12 @@ program
 
       log.info(`BMAD Orchestrator starting for Epic ${epicNumber}`)
       log.debug(
-        `Options: verbose=${options.verbose}, stream=${options.stream}, onError=${options.onError}`,
+        `Options: verbose=${options.verbose}, onError=${options.onError}`,
         options.verbose
       )
 
       const result = await runPipeline(epicNumber, {
         verbose: options.verbose,
-        streamOutput: options.stream,
         onError: options.onError,
         resume: options.resume,
         noCommit: options.noCommit,

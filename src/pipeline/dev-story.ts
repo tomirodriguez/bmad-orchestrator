@@ -15,7 +15,7 @@ export async function executeDevStory(
   storyKey: string,
   options: PhaseOptions = {}
 ): Promise<PhaseResult> {
-  const { verbose = false, streamOutput = false, cwd, storyFilePath } = options
+  const { verbose = false, cwd, storyFilePath } = options
   const phase = 'dev-story' as const
 
   log.info(`Story ${storyKey}: Starting ${phase} phase`)
@@ -27,7 +27,7 @@ export async function executeDevStory(
   const prompt = `/bmad:bmm:workflows:dev-story ${storyPath}`
 
   // Execute Claude Code
-  const result = await executeClaudeCode(prompt, { verbose, streamOutput, cwd })
+  const result = await executeClaudeCode(prompt, { verbose, cwd })
 
   const durationMs = Date.now() - startTime
 

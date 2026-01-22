@@ -1,4 +1,9 @@
 /**
+ * Default timeout for Claude Code execution (10 minutes)
+ */
+export const DEFAULT_CLAUDE_TIMEOUT_MS = 10 * 60 * 1000
+
+/**
  * Options for executing Claude Code
  */
 export interface ClaudeExecuteOptions {
@@ -6,9 +11,7 @@ export interface ClaudeExecuteOptions {
   cwd?: string
   /** Enable verbose logging */
   verbose?: boolean
-  /** Stream stdout to console in real-time */
-  streamOutput?: boolean
-  /** Timeout in milliseconds (optional, for future use) */
+  /** Timeout in milliseconds (defaults to 10 minutes) */
   timeout?: number
 }
 
@@ -24,4 +27,6 @@ export interface ClaudeExecuteResult {
   stderr: string
   /** Process exit code */
   exitCode: number
+  /** Whether the process was killed due to timeout */
+  timedOut: boolean
 }
