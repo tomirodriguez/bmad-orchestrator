@@ -6,6 +6,7 @@ import { findResumeStartIndex } from '@/sprint/resume-helper'
 import { saveProgress, loadProgress, clearProgress } from '@/progress/progress-manager'
 import { acquireLock, releaseLock } from '@/progress/lock-manager'
 import { promptResume } from '@/progress/prompt'
+import { commitStory } from '@/git/auto-commit'
 import type { ProgressState } from '@/progress/types'
 import type { Story, SprintStatus } from '@/sprint/types'
 import { executeCreateStory } from './create-story'
@@ -243,7 +244,7 @@ export async function runPipeline(
   epicNumber: number,
   options: PipelineOptions = {}
 ): Promise<PipelineResult> {
-  const { verbose = false, streamOutput = false, onError = 'abort', cwd, resume = false } = options
+  const { verbose = false, streamOutput = false, onError = 'abort', cwd, resume = false, noCommit = false } = options
   const startTime = Date.now()
   const errors: StoryError[] = []
   let storiesProcessed = 0
@@ -368,6 +369,11 @@ export async function runPipeline(
         } catch (statusError) {
           const statusMessage = statusError instanceof Error ? statusError.message : String(statusError)
           log.warn(`Failed to update story status to done: ${statusMessage}`)
+        }
+
+        // Auto-commit after successful story completion (non-critical)
+        if (!noCommit) {
+          await commitStory(storyKey, story.title, verbose)
         }
 
         storiesProcessed++

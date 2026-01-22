@@ -9,6 +9,7 @@ import * as codeReview from '@/pipeline/code-review'
 import * as lockManager from '@/progress/lock-manager'
 import * as progressManager from '@/progress/progress-manager'
 import * as prompt from '@/progress/prompt'
+import * as autoCommit from '@/git/auto-commit'
 import * as logger from '@/logger'
 import { OrchestratorError } from '@/errors'
 import type { SprintStatus } from '@/sprint/types'
@@ -113,6 +114,7 @@ describe('pipeline/orchestrator', () => {
   let saveProgressSpy: ReturnType<typeof spyOn>
   let clearProgressSpy: ReturnType<typeof spyOn>
   let promptResumeSpy: ReturnType<typeof spyOn>
+  let commitStorySpy: ReturnType<typeof spyOn>
 
   beforeEach(() => {
     // Clean up any leftover files
@@ -139,6 +141,9 @@ describe('pipeline/orchestrator', () => {
     saveProgressSpy = spyOn(progressManager, 'saveProgress').mockResolvedValue(undefined)
     clearProgressSpy = spyOn(progressManager, 'clearProgress').mockResolvedValue(undefined)
     promptResumeSpy = spyOn(prompt, 'promptResume').mockResolvedValue(false)
+
+    // Mock auto-commit
+    commitStorySpy = spyOn(autoCommit, 'commitStory').mockResolvedValue('abc1234')
   })
 
   afterEach(() => {
@@ -158,6 +163,7 @@ describe('pipeline/orchestrator', () => {
     saveProgressSpy.mockRestore()
     clearProgressSpy.mockRestore()
     promptResumeSpy.mockRestore()
+    commitStorySpy.mockRestore()
 
     // Clean up files after each test
     cleanupFiles()
@@ -721,6 +727,130 @@ describe('pipeline/orchestrator', () => {
 
         // done should NOT have been called (processing failed)
         expect(updateStoryStatusSpy).not.toHaveBeenCalledWith('1-2-feature', 'done', false)
+      })
+    })
+
+    describe('auto-commit functionality', () => {
+      test('calls commitStory after successful story completion (AC #2)', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        expect(commitStorySpy).toHaveBeenCalledWith('1-2-feature', 'feature', false)
+      })
+
+      test('does not call commitStory when noCommit is true (AC #5)', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1, { noCommit: true })
+
+        expect(commitStorySpy).not.toHaveBeenCalled()
+      })
+
+      test('calls commitStory with storyKey and title', async () => {
+        const mockStatus = createMockStatus(1, ['user-authentication'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        expect(commitStorySpy).toHaveBeenCalledWith(
+          '1-2-user-authentication',
+          'user-authentication',
+          false
+        )
+      })
+
+      test('calls commitStory with verbose flag when verbose is true', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1, { verbose: true })
+
+        expect(commitStorySpy).toHaveBeenCalledWith('1-2-feature', 'feature', true)
+      })
+
+      test('commitStory is called after updateStoryStatus(done)', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+        const callOrder: string[] = []
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        updateStoryStatusSpy.mockImplementation(async (_key: string, status: StoryStatusValue) => {
+          callOrder.push(`status-${status}`)
+        })
+        commitStorySpy.mockImplementation(async () => {
+          callOrder.push('commit')
+          return 'abc1234'
+        })
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        const doneIndex = callOrder.indexOf('status-done')
+        const commitIndex = callOrder.indexOf('commit')
+        expect(commitIndex).toBeGreaterThan(doneIndex)
+      })
+
+      test('pipeline continues even if commitStory fails (non-blocking) (AC #6)', async () => {
+        const mockStatus = createMockStatus(1, ['feature', 'tests'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        // commitStory returns null on failure (non-blocking)
+        commitStorySpy.mockResolvedValue(null)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        const result = await runPipeline(1)
+
+        // Pipeline should still succeed
+        expect(result.success).toBe(true)
+        expect(result.storiesProcessed).toBe(2)
+      })
+
+      test('commitStory is not called when story processing fails', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        executeCreateStorySpy.mockRejectedValue(new Error('Phase failed'))
+
+        await runPipeline(1, { onError: 'abort' })
+
+        expect(commitStorySpy).not.toHaveBeenCalled()
+      })
+
+      test('calls commitStory for each successful story', async () => {
+        const mockStatus = createMockStatus(1, ['feature', 'tests'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        expect(commitStorySpy).toHaveBeenCalledTimes(2)
+        expect(commitStorySpy).toHaveBeenCalledWith('1-2-feature', 'feature', false)
+        expect(commitStorySpy).toHaveBeenCalledWith('1-3-tests', 'tests', false)
       })
     })
   })

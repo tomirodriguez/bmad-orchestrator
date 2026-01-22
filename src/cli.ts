@@ -14,6 +14,7 @@ interface RunOptions {
   stream: boolean
   onError: 'abort' | 'retry' | 'skip'
   resume: boolean
+  noCommit: boolean
 }
 
 /**
@@ -63,6 +64,7 @@ program
     'abort'
   )
   .option('-r, --resume', 'Auto-resume from previous progress without prompting', false)
+  .option('--no-commit', 'Disable auto-commit after story completion', false)
   .action(async (options: RunOptions) => {
     try {
       const epicNumber = validateEpicNumber(options.epic)
@@ -78,6 +80,7 @@ program
         streamOutput: options.stream,
         onError: options.onError,
         resume: options.resume,
+        noCommit: options.noCommit,
       })
 
       if (!result.success) {

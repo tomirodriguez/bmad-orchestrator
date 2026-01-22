@@ -216,4 +216,65 @@ describe('CLI', () => {
       expect(output).toContain('onError=abort')
     })
   })
+
+  describe('--no-commit flag', () => {
+    test('accepts --no-commit flag', async () => {
+      const proc = spawn([
+        'bun',
+        'run',
+        CLI_PATH,
+        'run',
+        '--epic',
+        '1',
+        '--no-commit',
+      ])
+      const exitCode = await proc.exited
+
+      expect(exitCode).toBe(0)
+    })
+
+    test('run command help shows --no-commit option', async () => {
+      const proc = spawn(['bun', 'run', CLI_PATH, 'run', '--help'])
+      const output = await new Response(proc.stdout).text()
+      const exitCode = await proc.exited
+
+      expect(exitCode).toBe(0)
+      expect(output).toContain('--no-commit')
+      expect(output).toContain('Disable auto-commit')
+    })
+
+    test('defaults to false (auto-commit enabled) when not specified', async () => {
+      // The default behavior is to have auto-commit enabled
+      // We can't directly test the option value, but we verify the flag is accepted
+      const proc = spawn([
+        'bun',
+        'run',
+        CLI_PATH,
+        'run',
+        '--epic',
+        '1',
+      ])
+      const exitCode = await proc.exited
+
+      expect(exitCode).toBe(0)
+    })
+
+    test('can be combined with other flags', async () => {
+      const proc = spawn([
+        'bun',
+        'run',
+        CLI_PATH,
+        'run',
+        '--epic',
+        '1',
+        '--verbose',
+        '--no-commit',
+        '--on-error',
+        'skip',
+      ])
+      const exitCode = await proc.exited
+
+      expect(exitCode).toBe(0)
+    })
+  })
 })

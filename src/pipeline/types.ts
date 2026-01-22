@@ -50,6 +50,8 @@ export interface PipelineOptions {
   cwd?: string
   /** Auto-resume from previous progress without prompting */
   resume?: boolean
+  /** Disable auto-commit after story completion */
+  noCommit?: boolean
 }
 
 /**
