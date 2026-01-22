@@ -1,11 +1,11 @@
-import { describe, test, expect, beforeEach, afterEach, spyOn, mock } from 'bun:test'
+import { describe, test, expect, beforeEach, afterEach, spyOn } from 'bun:test'
 import { commitStory } from '@/git/auto-commit'
 import * as logger from '@/logger'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { existsSync } from 'node:fs'
 
-const TEST_DIR = '__tests__/fixtures/temp-git-test'
+const TEST_DIR = resolve('__tests__/fixtures/temp-git-test')
 
 describe('git/auto-commit', () => {
   let logInfoSpy: ReturnType<typeof spyOn>
@@ -96,7 +96,7 @@ describe('git/auto-commit', () => {
     beforeEach(async () => {
       originalCwd = process.cwd()
 
-      // Create test directory
+      // Create test directory with absolute path
       await mkdir(TEST_DIR, { recursive: true })
 
       // Initialize git repo
@@ -145,18 +145,10 @@ describe('git/auto-commit', () => {
       // Change to test directory
       process.chdir(TEST_DIR)
 
-      // Create a file to commit
+      // Create a file to commit (use absolute path)
       await writeFile(join(TEST_DIR, 'test.txt'), 'test content')
 
-      // Stage the file
-      const addProc = Bun.spawn(['git', 'add', '-A'], {
-        cwd: TEST_DIR,
-        stdout: 'pipe',
-        stderr: 'pipe'
-      })
-      await addProc.exited
-
-      // Now commit using our function
+      // Now commit using our function (which does git add -A internally)
       const result = await commitStory('1-1-test', 'Test Story', false)
 
       // Should return a commit hash (7-40 characters hex)
@@ -169,7 +161,7 @@ describe('git/auto-commit', () => {
       // Change to test directory
       process.chdir(TEST_DIR)
 
-      // Create and commit a file
+      // Create and commit a file (use absolute path)
       await writeFile(join(TEST_DIR, 'test2.txt'), 'test content 2')
 
       const result = await commitStory('2-1-feature', 'Feature Story', false)
@@ -185,7 +177,7 @@ describe('git/auto-commit', () => {
       // Change to test directory
       process.chdir(TEST_DIR)
 
-      // Create multiple files
+      // Create multiple files (use absolute paths)
       await writeFile(join(TEST_DIR, 'file1.txt'), 'content 1')
       await writeFile(join(TEST_DIR, 'file2.txt'), 'content 2')
 
