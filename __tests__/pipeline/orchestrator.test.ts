@@ -358,7 +358,7 @@ describe('pipeline/orchestrator', () => {
 
         await runPipeline(1, { verbose: true })
 
-        expect(executeCreateStorySpy).toHaveBeenCalledWith('1-2-feature', { verbose: true, streamOutput: false, cwd: undefined })
+        expect(executeCreateStorySpy).toHaveBeenCalledWith('1-2-feature', { verbose: true, cwd: undefined })
       })
     })
 
@@ -373,7 +373,7 @@ describe('pipeline/orchestrator', () => {
 
         await runPipeline(1, { cwd: '/custom/path' })
 
-        expect(executeCreateStorySpy).toHaveBeenCalledWith('1-2-feature', { verbose: false, streamOutput: false, cwd: '/custom/path' })
+        expect(executeCreateStorySpy).toHaveBeenCalledWith('1-2-feature', { verbose: false, cwd: '/custom/path' })
       })
     })
 
