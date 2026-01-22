@@ -1,6 +1,6 @@
 # Story 5.2: Auto-Commit per Story
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -26,45 +26,45 @@ So that **my progress is saved to version control incrementally**.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Create `src/git/auto-commit.ts` module (AC: #1, #2, #3, #4, #6, #7)
-  - [ ] Create `commitStory(storyKey: string, storyTitle?: string, verbose?: boolean): Promise<string | null>`
-  - [ ] Run `git add -A` to stage all changes
-  - [ ] Generate commit message: `feat(story-${storyKey}): ${storyTitle || 'Completed story'}`
-  - [ ] Run `git commit -m "..."` using `Bun.spawn()`
-  - [ ] Extract commit hash from git output
-  - [ ] Log commit hash with `log.info()`
-  - [ ] Return commit hash on success, `null` on failure
-  - [ ] Catch errors and log as warnings (non-blocking)
+- [x] Task 1: Create `src/git/auto-commit.ts` module (AC: #1, #2, #3, #4, #6, #7)
+  - [x] Create `commitStory(storyKey: string, storyTitle?: string, verbose?: boolean): Promise<string | null>`
+  - [x] Run `git add -A` to stage all changes
+  - [x] Generate commit message: `feat(story-${storyKey}): ${storyTitle || 'Completed story'}`
+  - [x] Run `git commit -m "..."` using `Bun.spawn()`
+  - [x] Extract commit hash from git output
+  - [x] Log commit hash with `log.info()`
+  - [x] Return commit hash on success, `null` on failure
+  - [x] Catch errors and log as warnings (non-blocking)
 
-- [ ] Task 2: Add CLI flag `--no-commit` (AC: #5)
-  - [ ] In `src/cli.ts`, add `.option('--no-commit', 'Disable auto-commit after story completion', false)`
-  - [ ] Pass `noCommit` option to `runPipeline()` through `PipelineOptions`
+- [x] Task 2: Add CLI flag `--no-commit` (AC: #5)
+  - [x] In `src/cli.ts`, add `.option('--no-commit', 'Disable auto-commit after story completion', false)`
+  - [x] Pass `noCommit` option to `runPipeline()` through `PipelineOptions`
 
-- [ ] Task 3: Add `noCommit` to `PipelineOptions` type (AC: #5)
-  - [ ] In `src/pipeline/types.ts`, add `noCommit?: boolean` to `PipelineOptions` interface
+- [x] Task 3: Add `noCommit` to `PipelineOptions` type (AC: #5)
+  - [x] In `src/pipeline/types.ts`, add `noCommit?: boolean` to `PipelineOptions` interface
 
-- [ ] Task 4: Integrate auto-commit into orchestrator (AC: #2, #5, #6, #7)
-  - [ ] In `src/pipeline/orchestrator.ts`, import `commitStory` from `@/git/auto-commit`
-  - [ ] After successful story completion (after `updateStoryStatus(done)`), call `commitStory()`
-  - [ ] Check `options.noCommit` before calling commit
-  - [ ] Wrap in try-catch (non-critical path - log warning on failure)
+- [x] Task 4: Integrate auto-commit into orchestrator (AC: #2, #5, #6, #7)
+  - [x] In `src/pipeline/orchestrator.ts`, import `commitStory` from `@/git/auto-commit`
+  - [x] After successful story completion (after `updateStoryStatus(done)`), call `commitStory()`
+  - [x] Check `options.noCommit` before calling commit
+  - [x] Wrap in try-catch (non-critical path - log warning on failure)
 
-- [ ] Task 5: Write comprehensive unit tests (AC: all)
-  - [ ] Create `__tests__/git/auto-commit.test.ts`
-  - [ ] Test `commitStory()` stages all files
-  - [ ] Test `commitStory()` creates commit with correct message format
-  - [ ] Test `commitStory()` returns commit hash on success
-  - [ ] Test `commitStory()` returns null on failure (no throw)
-  - [ ] Test `commitStory()` logs warning on git errors
-  - [ ] Test CLI flag `--no-commit` is parsed correctly
-  - [ ] Add integration test in `__tests__/pipeline/orchestrator.test.ts` for auto-commit
+- [x] Task 5: Write comprehensive unit tests (AC: all)
+  - [x] Create `__tests__/git/auto-commit.test.ts`
+  - [x] Test `commitStory()` stages all files
+  - [x] Test `commitStory()` creates commit with correct message format
+  - [x] Test `commitStory()` returns commit hash on success
+  - [x] Test `commitStory()` returns null on failure (no throw)
+  - [x] Test `commitStory()` logs warning on git errors
+  - [x] Test CLI flag `--no-commit` is parsed correctly
+  - [x] Add integration test in `__tests__/pipeline/orchestrator.test.ts` for auto-commit
 
-- [ ] Task 6: Verify all modules compile and tests pass
-  - [ ] Run `bun run typecheck` - must pass
-  - [ ] Run `bun test` - all tests must pass
-  - [ ] Verify no `as` type casting used
-  - [ ] Verify no `!` non-null assertions used
-  - [ ] Verify no barrel files created
+- [x] Task 6: Verify all modules compile and tests pass
+  - [x] Run `bun run typecheck` - must pass
+  - [x] Run `bun test` - all tests must pass
+  - [x] Verify no `as` type casting used
+  - [x] Verify no `!` non-null assertions used
+  - [x] Verify no barrel files created
 
 ## Dev Notes
 
@@ -404,23 +404,23 @@ This story implements:
 ### Verification Checklist
 
 Before marking complete, verify:
-1. [ ] `commitStory()` function created in `src/git/auto-commit.ts`
-2. [ ] Function stages all files with `git add -A`
-3. [ ] Commit message follows format: `feat(story-X-Y): Title`
-4. [ ] Function returns commit hash on success
-5. [ ] Function returns `null` on failure (no throw)
-6. [ ] Errors logged as warnings with `log.warn()`
-7. [ ] Success logged with `log.info()` including hash
-8. [ ] `--no-commit` CLI flag added
-9. [ ] `noCommit` added to `PipelineOptions` type
-10. [ ] Orchestrator calls `commitStory()` after story success
-11. [ ] Orchestrator respects `noCommit` option
-12. [ ] `bun run typecheck` passes with no errors
-13. [ ] `bun test` passes all tests (existing + new)
-14. [ ] No `as` type casting used anywhere
-15. [ ] No `!` non-null assertions used
-16. [ ] No barrel files created
-17. [ ] All imports use `@/` path alias for cross-module imports
+1. [x] `commitStory()` function created in `src/git/auto-commit.ts`
+2. [x] Function stages all files with `git add -A`
+3. [x] Commit message follows format: `feat(story-X-Y): Title`
+4. [x] Function returns commit hash on success
+5. [x] Function returns `null` on failure (no throw)
+6. [x] Errors logged as warnings with `log.warn()`
+7. [x] Success logged with `log.info()` including hash
+8. [x] `--no-commit` CLI flag added
+9. [x] `noCommit` added to `PipelineOptions` type
+10. [x] Orchestrator calls `commitStory()` after story success
+11. [x] Orchestrator respects `noCommit` option
+12. [x] `bun run typecheck` passes with no errors
+13. [x] `bun test` passes all tests (existing + new)
+14. [x] No `as` type casting used anywhere
+15. [x] No `!` non-null assertions used
+16. [x] No barrel files created
+17. [x] All imports use `@/` path alias for cross-module imports
 
 ### References
 
@@ -437,10 +437,36 @@ Before marking complete, verify:
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### Debug Log References
 
+- No debug issues encountered during implementation
+
 ### Completion Notes List
 
+- Created `src/git/auto-commit.ts` with `commitStory()` function that stages all changes, creates commits with format `feat(story-X-Y): Title`, and handles errors gracefully
+- Added `--no-commit` CLI flag to disable auto-commit functionality
+- Added `noCommit?: boolean` to `PipelineOptions` interface
+- Integrated auto-commit into orchestrator - called after successful story completion, respects `noCommit` option
+- Created comprehensive tests in `__tests__/git/auto-commit.test.ts` with 14 tests covering success paths, error handling, and isolated git repo operations
+- Added 9 integration tests in `__tests__/pipeline/orchestrator.test.ts` for auto-commit functionality
+- Added 4 CLI tests for `--no-commit` flag
+- All 362 tests pass, typecheck passes, no `as` casting, no `!` assertions, no barrel files
+
 ### File List
+
+**New Files:**
+- `src/git/auto-commit.ts` - Git auto-commit module with `commitStory()` function
+- `__tests__/git/auto-commit.test.ts` - Unit tests for auto-commit functionality
+
+**Modified Files:**
+- `src/cli.ts` - Added `--no-commit` flag and `noCommit` option to RunOptions interface
+- `src/pipeline/types.ts` - Added `noCommit?: boolean` to `PipelineOptions` interface
+- `src/pipeline/orchestrator.ts` - Imported `commitStory`, extracted `noCommit` from options, integrated auto-commit call after story completion
+- `__tests__/cli.test.ts` - Added tests for `--no-commit` flag
+- `__tests__/pipeline/orchestrator.test.ts` - Added integration tests for auto-commit functionality, imported autoCommit module, added commitStorySpy
+
+## Change Log
+
+- 2026-01-22: Implemented Story 5.2 Auto-Commit per Story - Added git auto-commit functionality with `commitStory()`, `--no-commit` CLI flag, and comprehensive tests (362 tests pass)
