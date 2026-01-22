@@ -1,0 +1,92 @@
+import { log } from '@/logger'
+import type { ParsedStoryKey, SprintStatus, Story } from './types'
+import { STORY_KEY_PATTERN } from './types'
+
+/**
+ * Parses a story key into its components
+ *
+ * Valid story keys follow the pattern: {epicNum}-{storyNum}-{title}
+ * Examples: "1-1-project-scaffolding", "2-3-story-selector"
+ *
+ * @param key - The key from development_status
+ * @returns Parsed story components or null if not a valid story key
+ */
+export function parseStoryKey(key: string): ParsedStoryKey | null {
+  const match = key.match(STORY_KEY_PATTERN)
+  if (!match) return null
+
+  // match[1], match[2], match[3] are guaranteed to exist when regex matches
+  const epicNumberStr = match[1]
+  const storyNumberStr = match[2]
+  const title = match[3]
+
+  // Validate captured groups exist (defensive coding)
+  if (!epicNumberStr || !storyNumberStr || !title) return null
+
+  const epicNumber = parseInt(epicNumberStr, 10)
+  const storyNumber = parseInt(storyNumberStr, 10)
+
+  // Validate parsing succeeded
+  if (Number.isNaN(epicNumber) || Number.isNaN(storyNumber)) return null
+
+  return { epicNumber, storyNumber, title }
+}
+
+/**
+ * Gets the next story to process from sprint status
+ *
+ * Scans development_status entries in order and returns the first story
+ * that matches the specified epic and has 'backlog' status.
+ *
+ * @param status - Parsed SprintStatus object
+ * @param epicNumber - Epic number to filter by
+ * @param verbose - Whether to enable debug logging
+ * @returns The next Story to process or null if none available
+ */
+export function getNextStory(
+  status: SprintStatus,
+  epicNumber: number,
+  verbose: boolean = false
+): Story | null {
+  log.debug(`Scanning for next backlog story in Epic ${epicNumber}`, verbose)
+
+  const entries = Object.entries(status.development_status)
+  log.debug(`Found ${entries.length} entries in development_status`, verbose)
+
+  for (const [key, storyStatus] of entries) {
+    // Parse the key to check if it's a story
+    const parsed = parseStoryKey(key)
+
+    // Skip if not a valid story key (epic entries, retrospectives, etc.)
+    if (!parsed) {
+      log.debug(`Skipping non-story key: ${key}`, verbose)
+      continue
+    }
+
+    // Skip if not in the requested epic
+    if (parsed.epicNumber !== epicNumber) {
+      continue
+    }
+
+    // Skip if not in backlog status
+    if (storyStatus !== 'backlog') {
+      log.debug(`Skipping ${key} (status: ${storyStatus})`, verbose)
+      continue
+    }
+
+    // Found the next story!
+    const story: Story = {
+      key,
+      epicNumber: parsed.epicNumber,
+      storyNumber: parsed.storyNumber,
+      title: parsed.title,
+      status: storyStatus,
+    }
+
+    log.info(`Selected story: ${key}`)
+    return story
+  }
+
+  log.info(`No backlog stories found in Epic ${epicNumber}`)
+  return null
+}

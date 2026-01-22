@@ -42,3 +42,49 @@ export type SprintStatus = z.infer<typeof SprintStatusSchema>
  * TypeScript type for development_status record
  */
 export type DevelopmentStatus = z.infer<typeof DevelopmentStatusSchema>
+
+/**
+ * Regex pattern for parsing story keys in format: {epicNum}-{storyNum}-{title}
+ *
+ * Groups:
+ * - [1]: Epic number (digits)
+ * - [2]: Story number (digits)
+ * - [3]: Title (kebab-case string)
+ *
+ * Examples of valid keys:
+ * - "1-1-project-scaffolding"
+ * - "2-3-story-selector"
+ *
+ * Examples of invalid keys (won't match):
+ * - "epic-1" (epic entry)
+ * - "epic-1-retrospective" (retrospective entry)
+ */
+export const STORY_KEY_PATTERN = /^(\d+)-(\d+)-(.+)$/
+
+/**
+ * Represents a parsed story from sprint-status.yaml
+ */
+export interface Story {
+  /** Full key from sprint-status.yaml, e.g., "2-3-story-selector" */
+  key: string
+  /** Epic number extracted from key */
+  epicNumber: number
+  /** Story number within epic */
+  storyNumber: number
+  /** Story title in kebab-case */
+  title: string
+  /** Current status value */
+  status: string
+}
+
+/**
+ * Parsed components from a story key
+ */
+export interface ParsedStoryKey {
+  /** Epic number extracted from key */
+  epicNumber: number
+  /** Story number within epic */
+  storyNumber: number
+  /** Story title in kebab-case */
+  title: string
+}

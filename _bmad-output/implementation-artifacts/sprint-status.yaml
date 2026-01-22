@@ -46,10 +46,10 @@ development_status:
   epic-1-retrospective: optional
 
   # Epic 2: CLI & Sprint Status Reading
-  epic-2: in-progress
+  epic-2: done
   2-1-cli-setup-with-run-command: done
   2-2-sprint-status-reader: done
-  2-3-story-selector: backlog
+  2-3-story-selector: done
   epic-2-retrospective: optional
 
   # Epic 3: Pipeline Execution, Process Management & Observability
