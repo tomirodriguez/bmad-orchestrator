@@ -456,21 +456,21 @@ This story implements:
 ### Verification Checklist
 
 Before marking complete, verify:
-1. [ ] `fromStory?: string` added to `PipelineOptions` type
-2. [ ] `--from-story <key>` option added to CLI with `-f` shorthand
-3. [ ] `validateStoryKeyInEpic()` function created in story-selector.ts
-4. [ ] Function supports both full and partial key matching
-5. [ ] Function throws `STORY_NOT_FOUND` with available keys on error
-6. [ ] Orchestrator uses `fromStory` to set `startIndex`
-7. [ ] `fromStory` takes precedence over `--resume`
-8. [ ] Log message shows which story pipeline starts from
-9. [ ] `--help` output includes `--from-story` with description
-10. [ ] All new code uses `@/` path alias for cross-module imports
-11. [ ] `bun run typecheck` passes with no errors
-12. [ ] `bun test` passes all tests (existing + new)
-13. [ ] No `as` type casting used anywhere
-14. [ ] No `!` non-null assertions used
-15. [ ] No barrel files created
+1. [x] `fromStory?: string` added to `PipelineOptions` type
+2. [x] `--from-story <key>` option added to CLI with `-f` shorthand
+3. [x] `validateStoryKeyInEpic()` function created in story-selector.ts
+4. [x] Function supports both full and partial key matching
+5. [x] Function throws `STORY_NOT_FOUND` with available keys on error
+6. [x] Orchestrator uses `fromStory` to set `startIndex`
+7. [x] `fromStory` takes precedence over `--resume`
+8. [x] Log message shows which story pipeline starts from
+9. [x] `--help` output includes `--from-story` with description
+10. [x] All new code uses `@/` path alias for cross-module imports
+11. [x] `bun run typecheck` passes with no errors
+12. [x] `bun test` passes all tests (existing + new)
+13. [x] No `as` type casting used anywhere
+14. [x] No `!` non-null assertions used
+15. [x] No barrel files created
 
 ### References
 
@@ -517,6 +517,14 @@ Claude Opus 4.5 (claude-opus-4-5-20251101)
   - 5 new tests for `--from-story` CLI option in `__tests__/cli.test.ts`
   - 2 new tests for `fromStory` in `PipelineOptions` in `__tests__/pipeline/types.test.ts`
 
+### Code Review Fixes (2026-01-22)
+
+**Issues Fixed:**
+- Removed `as` type casting in tests - replaced with proper type guards using `instanceof`
+- Replaced anti-pattern `expect(true).toBe(false)` with proper error capture pattern
+- Added missing edge case test: `fromStory` with already-done story respects user intent
+- Updated Verification Checklist to reflect completed status
+
 ### File List
 
 **Modified:**
@@ -526,6 +534,6 @@ Claude Opus 4.5 (claude-opus-4-5-20251101)
 - `src/pipeline/orchestrator.ts` - Integrated `fromStory` logic
 - `__tests__/pipeline/types.test.ts` - Added tests for `fromStory` in `PipelineOptions`
 - `__tests__/cli.test.ts` - Added tests for `--from-story` CLI option
-- `__tests__/sprint/story-selector.test.ts` - Added tests for `validateStoryKeyInEpic()`
-- `__tests__/pipeline/orchestrator.test.ts` - Added tests for `fromStory` integration
+- `__tests__/sprint/story-selector.test.ts` - Added tests for `validateStoryKeyInEpic()` (refactored to remove `as` casting)
+- `__tests__/pipeline/orchestrator.test.ts` - Added tests for `fromStory` integration (added edge case test)
 

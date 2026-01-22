@@ -1184,6 +1184,41 @@ describe('pipeline/orchestrator', () => {
           expect.any(Object)
         )
       })
+
+      test('starts from story even if already done (respects user intent)', async () => {
+        const mockStatus: SprintStatus = {
+          generated: '2026-01-22',
+          project: 'test-project',
+          tracking_system: 'file-system',
+          story_location: '_bmad-output/implementation-artifacts',
+          development_status: {
+            'epic-1': 'in-progress',
+            '1-1-setup': 'done',
+            '1-2-feature': 'done', // Target story is already done
+            '1-3-tests': 'backlog',
+          },
+        }
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        validateStoryKeyInEpicSpy.mockReturnValue({
+          key: '1-2-feature',
+          epicNumber: 1,
+          storyNumber: 2,
+          title: 'feature',
+          status: 'done',
+        })
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        const result = await runPipeline(1, { fromStory: '1-2' })
+
+        // Should start from 1-2 even though it's done, but skip it due to status
+        // and process 1-3-tests
+        expect(logInfoSpy).toHaveBeenCalledWith('Starting from story: 1-2-feature')
+        // 1-2-feature is skipped (done), only 1-3-tests is processed
+        expect(result.storiesProcessed).toBe(1)
+      })
     })
   })
 })

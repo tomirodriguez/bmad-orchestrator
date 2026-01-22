@@ -335,25 +335,30 @@ describe('sprint/story-selector', () => {
     })
 
     test('throws STORY_NOT_FOUND with correct error code', () => {
+      let thrownError: unknown
       try {
         validateStoryKeyInEpic(mockStatusForValidation, 1, '1-99', false)
-        expect(true).toBe(false) // Should not reach here
       } catch (error) {
-        expect(error).toBeInstanceOf(OrchestratorError)
-        const orchError = error as InstanceType<typeof OrchestratorError>
-        expect(orchError.code).toBe('STORY_NOT_FOUND')
+        thrownError = error
+      }
+      expect(thrownError).toBeInstanceOf(OrchestratorError)
+      if (thrownError instanceof OrchestratorError) {
+        expect(thrownError.code).toBe('STORY_NOT_FOUND')
       }
     })
 
     test('throws STORY_NOT_FOUND with availableKeys in context', () => {
+      let thrownError: unknown
       try {
         validateStoryKeyInEpic(mockStatusForValidation, 1, '1-99', false)
-        expect(true).toBe(false) // Should not reach here
       } catch (error) {
-        const orchError = error as InstanceType<typeof OrchestratorError>
-        expect(orchError.context?.availableKeys).toContain('1-1-setup')
-        expect(orchError.context?.availableKeys).toContain('1-2-config')
-        expect(orchError.context?.availableKeys).toContain('1-3-logging')
+        thrownError = error
+      }
+      expect(thrownError).toBeInstanceOf(OrchestratorError)
+      if (thrownError instanceof OrchestratorError) {
+        expect(thrownError.context?.availableKeys).toContain('1-1-setup')
+        expect(thrownError.context?.availableKeys).toContain('1-2-config')
+        expect(thrownError.context?.availableKeys).toContain('1-3-logging')
       }
     })
 
@@ -362,11 +367,14 @@ describe('sprint/story-selector', () => {
       expect(() => validateStoryKeyInEpic(mockStatusForValidation, 1, '2-1-cli', false))
         .toThrow(OrchestratorError)
 
+      let thrownError: unknown
       try {
         validateStoryKeyInEpic(mockStatusForValidation, 1, '2-1-cli', false)
       } catch (error) {
-        const orchError = error as InstanceType<typeof OrchestratorError>
-        expect(orchError.code).toBe('STORY_NOT_FOUND')
+        thrownError = error
+      }
+      if (thrownError instanceof OrchestratorError) {
+        expect(thrownError.code).toBe('STORY_NOT_FOUND')
       }
     })
 
@@ -386,13 +394,17 @@ describe('sprint/story-selector', () => {
     })
 
     test('error message contains available story keys', () => {
+      let thrownError: unknown
       try {
         validateStoryKeyInEpic(mockStatusForValidation, 1, 'invalid-key', false)
       } catch (error) {
-        const orchError = error as InstanceType<typeof OrchestratorError>
-        expect(orchError.message).toContain('1-1-setup')
-        expect(orchError.message).toContain('1-2-config')
-        expect(orchError.message).toContain('1-3-logging')
+        thrownError = error
+      }
+      expect(thrownError).toBeInstanceOf(OrchestratorError)
+      if (thrownError instanceof OrchestratorError) {
+        expect(thrownError.message).toContain('1-1-setup')
+        expect(thrownError.message).toContain('1-2-config')
+        expect(thrownError.message).toContain('1-3-logging')
       }
     })
 
