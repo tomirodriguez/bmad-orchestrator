@@ -35,6 +35,7 @@ describe('ErrorCode with OrchestratorError', () => {
     'PHASE_TIMEOUT',
     'YAML_PARSE_ERROR',
     'CONFIG_INVALID',
+    'INVALID_EPIC_NUMBER',
   ]
 
   test('all error codes can be used with OrchestratorError', () => {

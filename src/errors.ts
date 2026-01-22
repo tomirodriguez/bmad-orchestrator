@@ -8,6 +8,7 @@ export type ErrorCode =
   | 'PHASE_TIMEOUT'
   | 'YAML_PARSE_ERROR'
   | 'CONFIG_INVALID'
+  | 'INVALID_EPIC_NUMBER'
 
 /**
  * Custom error class for the orchestrator with typed error codes

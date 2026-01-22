@@ -1,8 +1,81 @@
 /**
  * BMAD Orchestrator CLI Entry Point
- * Placeholder - implementation in Epic 2
  */
 
+import { Command } from 'commander'
 import { log } from '@/logger'
+import { OrchestratorError } from '@/errors'
+import packageJson from '../package.json'
 
-log.info('bmad-orchestrator - placeholder')
+interface RunOptions {
+  epic: string
+  verbose: boolean
+  onError: 'abort' | 'retry' | 'skip'
+}
+
+/**
+ * Validates that epic number is a positive integer
+ */
+function validateEpicNumber(value: string): number {
+  const epicNumber = parseInt(value, 10)
+  if (Number.isNaN(epicNumber)) {
+    throw new OrchestratorError(
+      'INVALID_EPIC_NUMBER',
+      `Epic must be a number, got: "${value}"`
+    )
+  }
+  if (epicNumber < 1) {
+    throw new OrchestratorError(
+      'INVALID_EPIC_NUMBER',
+      `Epic must be a positive integer, got: ${epicNumber}`
+    )
+  }
+  return epicNumber
+}
+
+const program = new Command()
+
+program
+  .name('bmad-orchestrator')
+  .description('Automated BMAD workflow pipeline orchestrator')
+  .version(packageJson.version)
+
+program
+  .command('run')
+  .description('Run the orchestration pipeline for an epic')
+  .requiredOption('-e, --epic <number>', 'Epic number to process')
+  .option('-v, --verbose', 'Enable verbose debug output', false)
+  .option(
+    '--on-error <mode>',
+    'Error handling mode (abort, retry, skip)',
+    (value: string) => {
+      if (value !== 'abort' && value !== 'retry' && value !== 'skip') {
+        throw new Error(
+          `Invalid on-error mode: "${value}". Valid modes: abort, retry, skip`
+        )
+      }
+      return value
+    },
+    'abort'
+  )
+  .action((options: RunOptions) => {
+    try {
+      const epicNumber = validateEpicNumber(options.epic)
+
+      log.info(`BMAD Orchestrator starting for Epic ${epicNumber}`)
+      log.debug(
+        `Options: verbose=${options.verbose}, onError=${options.onError}`,
+        options.verbose
+      )
+
+      log.info('CLI setup complete - pipeline integration pending (Story 3.4)')
+    } catch (error) {
+      if (error instanceof OrchestratorError) {
+        log.error(`${error.code}: ${error.message}`)
+        process.exit(1)
+      }
+      throw error
+    }
+  })
+
+program.parse()
