@@ -1,5 +1,13 @@
 import { describe, test, expect } from 'bun:test'
-import type { Phase, PhaseResult, PhaseOptions } from '@/pipeline/types'
+import type {
+  Phase,
+  PhaseResult,
+  PhaseOptions,
+  ErrorMode,
+  PipelineOptions,
+  StoryError,
+  PipelineResult,
+} from '@/pipeline/types'
 
 describe('pipeline/types', () => {
   describe('Phase type', () => {
@@ -82,6 +90,143 @@ describe('pipeline/types', () => {
 
       expect(options.verbose).toBe(true)
       expect(options.cwd).toBe('/custom/path')
+    })
+  })
+
+  describe('ErrorMode type', () => {
+    test('accepts abort value', () => {
+      const mode: ErrorMode = 'abort'
+      expect(mode).toBe('abort')
+    })
+
+    test('accepts retry value', () => {
+      const mode: ErrorMode = 'retry'
+      expect(mode).toBe('retry')
+    })
+
+    test('accepts skip value', () => {
+      const mode: ErrorMode = 'skip'
+      expect(mode).toBe('skip')
+    })
+  })
+
+  describe('PipelineOptions interface', () => {
+    test('can be empty (all optional)', () => {
+      const options: PipelineOptions = {}
+      expect(options.verbose).toBeUndefined()
+      expect(options.onError).toBeUndefined()
+      expect(options.cwd).toBeUndefined()
+    })
+
+    test('can include verbose option', () => {
+      const options: PipelineOptions = { verbose: true }
+      expect(options.verbose).toBe(true)
+    })
+
+    test('can include onError option', () => {
+      const options: PipelineOptions = { onError: 'retry' }
+      expect(options.onError).toBe('retry')
+    })
+
+    test('can include cwd option', () => {
+      const options: PipelineOptions = { cwd: '/custom/path' }
+      expect(options.cwd).toBe('/custom/path')
+    })
+
+    test('can include all options', () => {
+      const options: PipelineOptions = {
+        verbose: true,
+        onError: 'abort',
+        cwd: '/project/root',
+      }
+
+      expect(options.verbose).toBe(true)
+      expect(options.onError).toBe('abort')
+      expect(options.cwd).toBe('/project/root')
+    })
+  })
+
+  describe('StoryError interface', () => {
+    test('can be instantiated with all required fields', () => {
+      const error: StoryError = {
+        storyKey: '1-1-project-scaffolding',
+        phase: 'create-story',
+        message: 'Failed to create story',
+      }
+
+      expect(error.storyKey).toBe('1-1-project-scaffolding')
+      expect(error.phase).toBe('create-story')
+      expect(error.message).toBe('Failed to create story')
+    })
+
+    test('works with all phase types', () => {
+      const phases: Phase[] = ['create-story', 'dev-story', 'code-review']
+
+      for (const phase of phases) {
+        const error: StoryError = {
+          storyKey: '2-3-story-selector',
+          phase,
+          message: `Failed at ${phase}`,
+        }
+        expect(error.phase).toBe(phase)
+      }
+    })
+  })
+
+  describe('PipelineResult interface', () => {
+    test('can be instantiated with all required fields', () => {
+      const result: PipelineResult = {
+        storiesProcessed: 5,
+        success: true,
+        errors: [],
+        durationMs: 120000,
+      }
+
+      expect(result.storiesProcessed).toBe(5)
+      expect(result.success).toBe(true)
+      expect(result.errors).toEqual([])
+      expect(result.durationMs).toBe(120000)
+    })
+
+    test('can include story errors', () => {
+      const result: PipelineResult = {
+        storiesProcessed: 3,
+        success: false,
+        errors: [
+          {
+            storyKey: '1-2-core-error-logging',
+            phase: 'dev-story',
+            message: 'Timeout exceeded',
+          },
+        ],
+        durationMs: 60000,
+      }
+
+      expect(result.errors).toHaveLength(1)
+      expect(result.errors[0]?.storyKey).toBe('1-2-core-error-logging')
+      expect(result.errors[0]?.phase).toBe('dev-story')
+    })
+
+    test('can have multiple errors', () => {
+      const result: PipelineResult = {
+        storiesProcessed: 2,
+        success: false,
+        errors: [
+          {
+            storyKey: '1-1-setup',
+            phase: 'create-story',
+            message: 'Error 1',
+          },
+          {
+            storyKey: '1-2-infra',
+            phase: 'code-review',
+            message: 'Error 2',
+          },
+        ],
+        durationMs: 30000,
+      }
+
+      expect(result.errors).toHaveLength(2)
     })
   })
 })

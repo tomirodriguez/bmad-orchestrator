@@ -5,6 +5,7 @@
 import { Command } from 'commander'
 import { log } from '@/logger'
 import { OrchestratorError } from '@/errors'
+import { runPipeline } from '@/pipeline/orchestrator'
 import packageJson from '../package.json'
 
 interface RunOptions {
@@ -58,7 +59,7 @@ program
     },
     'abort'
   )
-  .action((options: RunOptions) => {
+  .action(async (options: RunOptions) => {
     try {
       const epicNumber = validateEpicNumber(options.epic)
 
@@ -68,7 +69,18 @@ program
         options.verbose
       )
 
-      log.info('CLI setup complete - pipeline integration pending (Story 3.4)')
+      const result = await runPipeline(epicNumber, {
+        verbose: options.verbose,
+        onError: options.onError,
+      })
+
+      if (!result.success) {
+        log.error(`Pipeline failed with ${result.errors.length} error(s)`)
+        process.exit(1)
+      }
+
+      log.info(`Pipeline completed successfully: ${result.storiesProcessed} stories`)
+      process.exit(0)
     } catch (error) {
       if (error instanceof OrchestratorError) {
         log.error(`${error.code}: ${error.message}`)

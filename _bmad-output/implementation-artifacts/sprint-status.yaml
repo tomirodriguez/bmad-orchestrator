@@ -57,7 +57,7 @@ development_status:
   3-1-process-manager-signal-handling: done
   3-2-claude-code-executor: done
   3-3-pipeline-phase-handlers: done
-  3-4-pipeline-orchestrator-with-observability: backlog
+  3-4-pipeline-orchestrator-with-observability: done
   epic-3-retrospective: optional
 
   # Epic 4: Progress Persistence & Recovery

@@ -4,6 +4,11 @@
 export type Phase = 'create-story' | 'dev-story' | 'code-review'
 
 /**
+ * Error handling modes for pipeline execution
+ */
+export type ErrorMode = 'abort' | 'retry' | 'skip'
+
+/**
  * Result from executing a pipeline phase
  */
 export interface PhaseResult {
@@ -25,4 +30,42 @@ export interface PhaseOptions {
   verbose?: boolean
   /** Working directory for Claude Code */
   cwd?: string
+}
+
+/**
+ * Options for pipeline execution
+ */
+export interface PipelineOptions {
+  /** Enable verbose output */
+  verbose?: boolean
+  /** Error handling mode */
+  onError?: ErrorMode
+  /** Working directory for Claude Code */
+  cwd?: string
+}
+
+/**
+ * Information about a failed story
+ */
+export interface StoryError {
+  /** Story key that failed */
+  storyKey: string
+  /** Phase that failed */
+  phase: Phase
+  /** Error message */
+  message: string
+}
+
+/**
+ * Result from pipeline execution
+ */
+export interface PipelineResult {
+  /** Number of stories successfully processed */
+  storiesProcessed: number
+  /** Whether pipeline completed without critical errors */
+  success: boolean
+  /** List of errors encountered */
+  errors: StoryError[]
+  /** Total duration in milliseconds */
+  durationMs: number
 }
