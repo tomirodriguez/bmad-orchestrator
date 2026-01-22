@@ -1,0 +1,523 @@
+---
+stepsCompleted: ['step-01-validate-prerequisites', 'step-02-design-epics', 'step-03-create-stories', 'step-04-final-validation']
+inputDocuments:
+  - prd.md
+  - architecture.md
+status: complete
+completedAt: '2026-01-22'
+totalEpics: 5
+totalStories: 17
+frCoverage: '26/26'
+---
+
+# bmad-orchestrator - Epic Breakdown
+
+## Overview
+
+This document provides the complete epic and story breakdown for bmad-orchestrator, decomposing the requirements from the PRD, UX Design if it exists, and Architecture requirements into implementable stories.
+
+## Requirements Inventory
+
+### Functional Requirements
+
+**Pipeline Execution (FR1-5):**
+- FR1: El sistema puede ejecutar el workflow Create Story invocando una instancia fresca de Claude Code
+- FR2: El sistema puede ejecutar el workflow Dev Story invocando una instancia fresca de Claude Code
+- FR3: El sistema puede ejecutar el workflow Code Review invocando una instancia fresca de Claude Code
+- FR4: El sistema puede procesar stories secuencialmente en el orden definido por sprint-status.yaml
+- FR5: El sistema puede filtrar la ejecución a una epic específica
+
+**Sprint Status Management (FR6-9):**
+- FR6: El sistema puede leer sprint-status.yaml para obtener el estado de stories
+- FR7: El sistema puede identificar la próxima story a procesar basado en status y prioridad
+- FR8: El sistema puede actualizar el status de una story en sprint-status.yaml
+- FR9: El sistema puede detectar cuando todas las stories de una epic están completadas
+
+**State Persistence & Recovery (FR10-13):**
+- FR10: El sistema puede guardar el progreso actual en un archivo de estado
+- FR11: El sistema puede resumir ejecución desde el punto donde se detuvo
+- FR12: El sistema puede pausar la ejecución de forma controlada
+- FR13: El sistema puede detectar si hay una ejecución previa incompleta
+
+**Process Lifecycle Management (FR14-17):**
+- FR14: El sistema puede spawnar procesos de Claude Code como subprocesos
+- FR15: El sistema puede capturar signals del sistema operativo (SIGINT, SIGTERM)
+- FR16: El sistema puede terminar todos los procesos hijos cuando el orchestrator termina
+- FR17: El sistema puede detectar cuando un proceso de Claude Code ha terminado
+
+**CLI Interface (FR18-21):**
+- FR18: El usuario puede ejecutar el comando `run` para iniciar el pipeline
+- FR19: El usuario puede especificar una epic con `--epic <n>`
+- FR20: El usuario puede especificar story inicial con `--from-story <key>`
+- FR21: El usuario puede habilitar preparación de epic con `--with-epic-prep`
+
+**Version Control Integration (FR22-23):**
+- FR22: El sistema puede crear un commit automático después de completar cada story
+- FR23: El sistema puede generar mensajes de commit descriptivos
+
+**Output & Observability (FR24-26):**
+- FR24: El sistema puede mostrar mensajes al iniciar cada fase de ejecución
+- FR25: El sistema puede mostrar el progreso general (story actual, fase actual)
+- FR26: El sistema puede mostrar cuando una story se completa exitosamente
+
+### NonFunctional Requirements
+
+**Reliability (NFR1-4):**
+- NFR1: El sistema debe completar una ejecución de epic sin crashes no manejados
+- NFR2: Si un proceso de Claude Code falla, el sistema debe capturar el error y actualizar el estado correctamente
+- NFR3: El progreso debe persistirse después de cada story completada (no perder trabajo si hay interrupción)
+- NFR4: Al resumir, el sistema debe continuar exactamente donde se detuvo
+
+**Integration (NFR5-9):**
+- NFR5: El sistema debe ser compatible con Claude Code CLI (versión actual)
+- NFR6: Claude Code debe ejecutarse en el directorio del proyecto para heredar skills, subagents, y hooks configurados
+- NFR7: El sistema debe leer/escribir sprint-status.yaml sin corromper el formato YAML
+- NFR8: Los commits de Git deben seguir convenciones estándar (mensaje descriptivo)
+- NFR9: Los workflows de BMAD deben invocarse con los parámetros correctos según documentación
+
+### Additional Requirements
+
+**From Architecture - Starter Template:**
+- Project must initialize with: `bun init -y && bun add commander yaml zod && bun add -D typescript @types/node`
+- This MUST be Story 1 of Epic 1 (project scaffolding)
+
+**From Architecture - Project Structure:**
+- Feature-based organization: `src/config/`, `src/sprint/`, `src/pipeline/`, `src/executor/`, `src/git/`, `src/templates/`
+- Entry point: `src/cli.ts`
+- Shared modules: `src/errors.ts`, `src/logger.ts`, `src/types.ts`
+- Tests in `__tests__/` mirroring src structure
+
+**From Architecture - Implementation Patterns:**
+- File naming: kebab-case (e.g., `status-manager.ts`)
+- Import aliases: `@/` for cross-module imports
+- Typed errors: `OrchestratorError` class with `ErrorCode` type
+- Leveled logging: INFO, WARN, ERROR, DEBUG
+
+**From Architecture - Process Management (CRITICAL):**
+- PID tracking with `Set<number>` for all spawned processes
+- Signal handlers for SIGINT, SIGTERM
+- Guaranteed cleanup on exit (no zombie processes)
+- Bun.spawn() for subprocess management
+
+**From Architecture - Completion Detection:**
+- Token-based: `/<promise>\s*COMPLETE\s*<\/promise>/i` pattern matching
+- Future fallback: sprint-status.yaml watching
+
+**From Architecture - Error Handling:**
+- CLI flag `--on-error <mode>` with modes: abort (default), retry (3x with backoff), skip
+- Retry backoff formula: `baseMs * 3^attempt`
+
+**From Architecture - State Files:**
+- `sprint-status.yaml` - Story states (BMAD standard)
+- `progress.txt` - Current execution state
+- `.bmad-orchestrator.lock` - Prevent concurrent runs
+
+### FR Coverage Map
+
+| FR | Epic | Description |
+|----|------|-------------|
+| FR1 | Epic 3 | Execute Create Story workflow |
+| FR2 | Epic 3 | Execute Dev Story workflow |
+| FR3 | Epic 3 | Execute Code Review workflow |
+| FR4 | Epic 3 | Process stories sequentially |
+| FR5 | Epic 3 | Filter execution to specific epic |
+| FR6 | Epic 2 | Read sprint-status.yaml |
+| FR7 | Epic 2 | Identify next story to process |
+| FR8 | Epic 5 | Update story status in sprint-status.yaml |
+| FR9 | Epic 5 | Detect epic completion |
+| FR10 | Epic 4 | Save progress to state file |
+| FR11 | Epic 4 | Resume from last point |
+| FR12 | Epic 4 | Pause execution |
+| FR13 | Epic 4 | Detect incomplete execution |
+| FR14 | Epic 3 | Spawn Claude Code processes |
+| FR15 | Epic 3 | Capture OS signals |
+| FR16 | Epic 3 | Terminate child processes on exit |
+| FR17 | Epic 3 | Detect process completion |
+| FR18 | Epic 2 | Run command |
+| FR19 | Epic 2 | --epic flag |
+| FR20 | Epic 5 | --from-story flag |
+| FR21 | Epic 5 | --with-epic-prep flag |
+| FR22 | Epic 5 | Auto-commit per story |
+| FR23 | Epic 5 | Generate commit messages |
+| FR24 | Epic 3 | Phase start messages |
+| FR25 | Epic 3 | Progress display |
+| FR26 | Epic 3 | Completion messages |
+
+## Epic List
+
+### Epic 1: Project Foundation & Core Infrastructure
+Tener un proyecto funcional con la base para construir encima.
+**FRs covered:** Foundation (architectural requirement - prerequisite for all FRs)
+**Includes:** `bun init`, dependencies, project structure, `errors.ts`, `logger.ts`, `types.ts`, config schemas
+
+### Epic 2: CLI & Sprint Status Reading
+Ejecutar `bmad-orchestrator run --epic 1` y ver qué stories hay para procesar.
+**FRs covered:** FR6, FR7, FR18, FR19
+**Includes:** Commander setup, `run` command, `--epic` flag, read sprint-status.yaml, identify next story
+
+### Epic 3: Pipeline Execution, Process Management & Observability
+Ver una story procesada a través de las 3 fases con cleanup garantizado Y ver qué está pasando en tiempo real.
+**FRs covered:** FR1-5, FR14-17, FR24-26
+**Includes:** Bun.spawn, Create/Dev/Review phases, signal handling, PID tracking, completion detection, phase messages, progress display
+
+### Epic 4: Progress Persistence & Recovery
+Pausar, resumir, y nunca perder progreso.
+**FRs covered:** FR10-13
+**Includes:** progress.txt, .lock file, exact resume, incomplete execution detection
+
+### Epic 5: Version Control & Full CLI Polish
+Obtener auto-commits por story y usar todas las opciones del CLI.
+**FRs covered:** FR8, FR9, FR20-23
+**Includes:** Auto-commit, commit messages, `--from-story`, `--with-epic-prep`, update sprint-status.yaml, epic completion detection
+
+---
+
+## Epic 1: Project Foundation & Core Infrastructure
+
+Tener un proyecto funcional con la base para construir encima.
+
+### Story 1.1: Project Scaffolding
+
+As a **developer**,
+I want **to have a properly initialized Bun project with all dependencies and folder structure**,
+So that **I have a solid foundation to build the orchestrator**.
+
+**Acceptance Criteria:**
+
+**Given** an empty directory
+**When** the project is initialized
+**Then** `package.json` exists with correct name and scripts (dev, build, test, typecheck)
+**And** `tsconfig.json` exists with strict mode, `@/` path alias configured
+**And** dependencies installed: commander, yaml, zod
+**And** dev dependencies installed: typescript, @types/node
+**And** folder structure created: `src/`, `src/config/`, `src/sprint/`, `src/pipeline/`, `src/executor/`, `src/git/`, `src/templates/`, `__tests__/`
+**And** `.gitignore` exists with node_modules, dist, .env
+
+---
+
+### Story 1.2: Core Error & Logging Infrastructure
+
+As a **developer**,
+I want **typed error handling and leveled logging**,
+So that **all components have consistent error reporting and observability**.
+
+**Acceptance Criteria:**
+
+**Given** the project structure from Story 1.1
+**When** error and logging modules are created
+**Then** `src/errors.ts` exports `OrchestratorError` class with `code`, `message`, and `context`
+**And** `src/errors.ts` exports `ErrorCode` type with values: `NO_STORIES`, `SPRINT_STATUS_NOT_FOUND`, `CLAUDE_SPAWN_FAILED`, `PHASE_TIMEOUT`, `YAML_PARSE_ERROR`
+**And** `src/logger.ts` exports `log` object with methods: `info()`, `warn()`, `error()`, `debug()`
+**And** log output format is `[LEVEL][HH:MM:SS] Message`
+**And** `debug()` only logs when verbose flag is true
+**And** `src/types.ts` exports shared types: `Story`, `Phase`, `StoryStatus`, `PipelineConfig`
+
+---
+
+### Story 1.3: Configuration Schema & Loader
+
+As a **developer**,
+I want **validated configuration loading with Zod schemas**,
+So that **the orchestrator has type-safe configuration**.
+
+**Acceptance Criteria:**
+
+**Given** the error and logging infrastructure from Story 1.2
+**When** configuration modules are created
+**Then** `src/config/schema.ts` exports Zod schemas for `PipelineConfig`, `StoryConfig`, `ErrorMode`
+**And** `src/config/loader.ts` exports `loadConfig()` function that reads config from file or defaults
+**And** config validation fails with `OrchestratorError` code `CONFIG_INVALID` if schema validation fails
+**And** loader uses `log.debug()` to report config loading details
+
+---
+
+## Epic 2: CLI & Sprint Status Reading
+
+Ejecutar `bmad-orchestrator run --epic 1` y ver qué stories hay para procesar.
+
+### Story 2.1: CLI Setup with Run Command
+
+As a **developer**,
+I want **to run `bmad-orchestrator run --epic <n>` from the command line**,
+So that **I can initiate the orchestration pipeline**.
+
+**Acceptance Criteria:**
+
+**Given** the project foundation from Epic 1
+**When** `src/cli.ts` is created with Commander
+**Then** running `bmad-orchestrator --help` shows available commands
+**And** running `bmad-orchestrator --version` shows package version
+**And** `run` command exists with `--epic <n>` option (required)
+**And** `run` command has `--verbose` flag for debug output
+**And** `run` command has `--on-error <mode>` option with choices: abort, retry, skip (default: abort)
+**And** invalid epic number shows error using `OrchestratorError`
+**And** CLI entry point is configured in `package.json` bin field
+
+---
+
+### Story 2.2: Sprint Status Reader
+
+As a **developer**,
+I want **to read and parse sprint-status.yaml**,
+So that **the orchestrator knows which stories exist and their current status**.
+
+**Acceptance Criteria:**
+
+**Given** a project with `_bmad-output/implementation-artifacts/sprint-status.yaml`
+**When** `src/sprint/status-manager.ts` is created
+**Then** `readSprintStatus()` function parses the YAML file and returns typed `SprintStatus` object
+**And** YAML parsing errors throw `OrchestratorError` with code `YAML_PARSE_ERROR`
+**And** missing file throws `OrchestratorError` with code `SPRINT_STATUS_NOT_FOUND`
+**And** Zod schema validates the sprint-status structure
+**And** function logs file path using `log.debug()`
+
+---
+
+### Story 2.3: Story Selector
+
+As a **developer**,
+I want **to identify the next story to process based on status and epic filter**,
+So that **the pipeline knows which story to execute**.
+
+**Acceptance Criteria:**
+
+**Given** a parsed `SprintStatus` from Story 2.2
+**When** `src/sprint/story-selector.ts` is created
+**Then** `getNextStory(epicNumber)` returns the first story with status `backlog` in the specified epic
+**And** stories are processed in order as defined in sprint-status.yaml
+**And** returns `null` when no stories are available for processing
+**And** `log.info()` reports which story was selected
+**And** when `--epic` filter is applied, only stories from that epic are considered (FR5, FR19)
+
+---
+
+## Epic 3: Pipeline Execution, Process Management & Observability
+
+Ver una story procesada a través de las 3 fases con cleanup garantizado Y ver qué está pasando en tiempo real.
+
+### Story 3.1: Process Manager & Signal Handling
+
+As a **developer**,
+I want **guaranteed cleanup of all child processes when the orchestrator exits**,
+So that **there are never zombie Claude Code processes left running**.
+
+**Acceptance Criteria:**
+
+**Given** the infrastructure from Epic 1 and 2
+**When** `src/executor/process-manager.ts` is created
+**Then** `registerProcess(pid)` adds PID to tracking Set
+**And** `unregisterProcess(pid)` removes PID from tracking Set
+**And** `cleanup()` terminates all registered PIDs with SIGTERM
+**And** signal handlers are installed for SIGINT and SIGTERM
+**And** on any signal, `cleanup()` is called before process exits
+**And** `log.info()` reports cleanup activity
+**And** process exits with code 0 after cleanup on SIGINT/SIGTERM
+
+---
+
+### Story 3.2: Claude Code Executor
+
+As a **developer**,
+I want **to spawn Claude Code processes and detect when they complete**,
+So that **each workflow phase runs in a fresh Claude Code instance**.
+
+**Acceptance Criteria:**
+
+**Given** the process manager from Story 3.1
+**When** `src/executor/claude.ts` is created
+**Then** `executeClaudeCode(prompt, options)` spawns Claude Code using `Bun.spawn()`
+**And** Claude Code runs with `--print` flag (non-interactive)
+**And** Claude Code runs with `--dangerously-skip-permissions` flag
+**And** Claude Code runs in project directory (cwd) to inherit BMAD config
+**And** PID is registered with process manager immediately after spawn
+**And** stdout is captured for completion detection
+**And** PID is unregistered when process exits
+**And** `src/executor/completion.ts` exports `isComplete(stdout)` using pattern `/<promise>\s*COMPLETE\s*<\/promise>/i`
+**And** function returns `{ success: boolean, stdout: string, exitCode: number }`
+
+---
+
+### Story 3.3: Pipeline Phase Handlers
+
+As a **developer**,
+I want **handlers for each pipeline phase (Create Story, Dev Story, Code Review)**,
+So that **each phase invokes the correct BMAD workflow**.
+
+**Acceptance Criteria:**
+
+**Given** the Claude executor from Story 3.2
+**When** phase handlers are created in `src/pipeline/`
+**Then** `src/pipeline/create-story.ts` exports `executeCreateStory(storyKey)` that invokes `/bmad:bmm:workflows:create-story`
+**And** `src/pipeline/dev-story.ts` exports `executeDevStory(storyKey)` that invokes `/bmad:bmm:workflows:dev-story`
+**And** `src/pipeline/code-review.ts` exports `executeCodeReview(storyKey)` that invokes `/bmad:bmm:workflows:code-review`
+**And** each handler constructs appropriate prompt with story context
+**And** each handler uses `executeClaudeCode()` to run the phase
+**And** each handler returns phase result (success/failure, output)
+**And** phase failures throw `OrchestratorError` with code `PHASE_TIMEOUT` or `CLAUDE_SPAWN_FAILED`
+
+---
+
+### Story 3.4: Pipeline Orchestrator with Observability
+
+As a **developer**,
+I want **a main pipeline loop that processes stories sequentially with visible progress**,
+So that **I can run an overnight epic and see what's happening**.
+
+**Acceptance Criteria:**
+
+**Given** phase handlers from Story 3.3 and story selector from Epic 2
+**When** `src/pipeline/orchestrator.ts` is created
+**Then** `runPipeline(epicNumber, options)` loops through stories sequentially
+**And** for each story: executes Create Story → Dev Story → Code Review in order
+**And** `log.info()` shows `[HH:MM:SS] Epic N: Starting...` at pipeline start
+**And** `log.info()` shows `[HH:MM:SS] Story X-Y: Create Story phase` when phase starts
+**And** `log.info()` shows `[HH:MM:SS] Story X-Y: ✓ Complete` when story finishes all phases
+**And** pipeline stops when no more stories are available (FR9 partial)
+**And** `--on-error abort` stops pipeline on first failure
+**And** `--on-error skip` logs warning and continues to next story
+**And** `--on-error retry` retries failed phase up to 3 times with backoff (`baseMs * 3^attempt`)
+**And** `--verbose` streams Claude Code stdout in real-time using `log.debug()`
+
+---
+
+## Epic 4: Progress Persistence & Recovery
+
+Pausar, resumir, y nunca perder progreso.
+
+### Story 4.1: Progress File Management
+
+As a **developer**,
+I want **to persist pipeline progress to a file after each story**,
+So that **progress is never lost if the orchestrator is interrupted**.
+
+**Acceptance Criteria:**
+
+**Given** the pipeline orchestrator from Epic 3
+**When** progress persistence is added
+**Then** `progress.txt` is created/updated after each story completes
+**And** progress file contains: current epic, last completed story, current phase, timestamp
+**And** progress file uses atomic writes (write to temp file, then rename)
+**And** `saveProgress(state)` function writes current state
+**And** `loadProgress()` function reads saved state or returns null if no file
+**And** `log.debug()` reports progress save operations
+
+---
+
+### Story 4.2: Lock File & Concurrent Run Prevention
+
+As a **developer**,
+I want **to prevent multiple orchestrator instances from running simultaneously**,
+So that **there are no conflicts or race conditions**.
+
+**Acceptance Criteria:**
+
+**Given** progress file management from Story 4.1
+**When** lock file handling is added
+**Then** `.bmad-orchestrator.lock` is created when pipeline starts
+**And** lock file contains: PID, start timestamp
+**And** if lock file exists and PID is still running, abort with error message
+**And** if lock file exists but PID is dead, warn and remove stale lock
+**And** lock file is removed on normal pipeline completion
+**And** lock file is removed in cleanup handler (signals)
+**And** `OrchestratorError` with code `ALREADY_RUNNING` if lock conflict
+
+---
+
+### Story 4.3: Resume from Interruption
+
+As a **developer**,
+I want **to resume pipeline execution from where it was interrupted**,
+So that **overnight runs can recover from crashes or manual stops**.
+
+**Acceptance Criteria:**
+
+**Given** lock file handling from Story 4.2
+**When** resume capability is added to pipeline orchestrator
+**Then** on startup, check for existing `progress.txt`
+**And** if progress file exists, ask user: "Resume from Story X-Y?" (or auto-resume with flag)
+**And** `--resume` flag auto-resumes without prompting
+**And** resume skips already-completed stories
+**And** resume starts from the exact phase where it stopped
+**And** `log.info()` reports "Resuming from Story X-Y, phase: Dev Story"
+**And** if no progress file, start fresh from first story
+
+---
+
+## Epic 5: Version Control & Full CLI Polish
+
+Obtener auto-commits por story y usar todas las opciones del CLI.
+
+### Story 5.1: Sprint Status Updates
+
+As a **developer**,
+I want **the orchestrator to update story status in sprint-status.yaml**,
+So that **the sprint status reflects actual progress**.
+
+**Acceptance Criteria:**
+
+**Given** the sprint status reader from Epic 2
+**When** status update capability is added to `src/sprint/status-manager.ts`
+**Then** `updateStoryStatus(storyKey, newStatus)` modifies the story's status in sprint-status.yaml
+**And** status transitions: `backlog` → `in-progress` → `done`
+**And** status is updated to `in-progress` when story processing starts
+**And** status is updated to `done` when all 3 phases complete successfully
+**And** YAML file is written using atomic writes (no corruption)
+**And** `log.info()` reports status changes
+
+---
+
+### Story 5.2: Auto-Commit per Story
+
+As a **developer**,
+I want **an automatic git commit after each story completes successfully**,
+So that **my progress is saved to version control incrementally**.
+
+**Acceptance Criteria:**
+
+**Given** sprint status updates from Story 5.1
+**When** `src/git/auto-commit.ts` is created
+**Then** `commitStory(storyKey, storyTitle)` creates a git commit after story completion
+**And** commit message format: `feat(story-X-Y): [Story Title]`
+**And** commit includes all changed files (`git add -A`)
+**And** `--no-commit` flag disables auto-commit
+**And** git errors are logged as warnings but don't stop the pipeline
+**And** `log.info()` reports commit hash after successful commit
+
+---
+
+### Story 5.3: Epic Completion Detection
+
+As a **developer**,
+I want **the orchestrator to detect when all stories in an epic are completed**,
+So that **the pipeline exits cleanly with a summary**.
+
+**Acceptance Criteria:**
+
+**Given** auto-commit from Story 5.2
+**When** epic completion detection is added to orchestrator
+**Then** after processing each story, check if more stories remain in the epic
+**And** when no stories remain with status `backlog`, epic is complete
+**And** `log.info()` shows completion summary: "Epic N complete: X stories processed"
+**And** pipeline exits with code 0 on successful epic completion
+**And** progress.txt is deleted on successful completion (clean state)
+
+---
+
+### Story 5.4: Additional CLI Flags
+
+As a **developer**,
+I want **additional CLI options for flexible pipeline control**,
+So that **I can start from a specific story or enable epic preparation**.
+
+**Acceptance Criteria:**
+
+**Given** epic completion detection from Story 5.3
+**When** additional CLI flags are added
+**Then** `--from-story <key>` starts processing from specific story (e.g., `--from-story 1-3`)
+**And** `--from-story` skips stories before the specified one
+**And** `--with-epic-prep` enables epic context preparation before first story
+**And** epic prep loads epic summary and passes to Claude Code as context
+**And** invalid story key shows error with available story keys
+**And** `--help` documents all available flags
+
+---
