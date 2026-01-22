@@ -15,7 +15,7 @@ export async function executeCodeReview(
   storyKey: string,
   options: PhaseOptions = {}
 ): Promise<PhaseResult> {
-  const { verbose = false, cwd, storyFilePath } = options
+  const { verbose = false, streamOutput = false, cwd, storyFilePath } = options
   const phase = 'code-review' as const
 
   log.info(`Story ${storyKey}: Starting ${phase} phase`)
@@ -29,7 +29,7 @@ export async function executeCodeReview(
 IMPORTANT: When asked what to do with found issues, always choose option 1 to fix them automatically. Do not ask for confirmation.`
 
   // Execute Claude Code
-  const result = await executeClaudeCode(prompt, { verbose, cwd })
+  const result = await executeClaudeCode(prompt, { verbose, streamOutput, cwd })
 
   const durationMs = Date.now() - startTime
 

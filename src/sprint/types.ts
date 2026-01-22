@@ -1,6 +1,26 @@
 import { z } from 'zod'
 
 /**
+ * Valid status values for stories in sprint-status.yaml
+ *
+ * Status transitions:
+ *   backlog -> ready-for-dev (via create-story workflow)
+ *   ready-for-dev -> in-progress (via orchestrator)
+ *   in-progress -> review (manual or via workflow)
+ *   review -> done (via code-review workflow)
+ *   in-progress -> done (direct, via orchestrator after all phases)
+ */
+export const StoryStatusValueSchema = z.enum([
+  'backlog',
+  'ready-for-dev',
+  'in-progress',
+  'review',
+  'done',
+])
+
+export type StoryStatusValue = z.infer<typeof StoryStatusValueSchema>
+
+/**
  * Development status is a flexible record mapping:
  * - Epic keys (epic-N) to epic status values
  * - Story keys (N-N-name) to story status values

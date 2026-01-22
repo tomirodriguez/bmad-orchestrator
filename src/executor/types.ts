@@ -4,8 +4,10 @@
 export interface ClaudeExecuteOptions {
   /** Working directory for Claude Code (defaults to process.cwd()) */
   cwd?: string
-  /** Enable verbose output streaming */
+  /** Enable verbose logging */
   verbose?: boolean
+  /** Stream stdout to console in real-time */
+  streamOutput?: boolean
   /** Timeout in milliseconds (optional, for future use) */
   timeout?: number
 }

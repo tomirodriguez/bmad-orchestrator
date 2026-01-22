@@ -1,7 +1,12 @@
-import { parse as parseYaml } from 'yaml'
+import { parse as parseYaml, parseDocument } from 'yaml'
+import { rename } from 'node:fs/promises'
 import { log } from '@/logger'
 import { OrchestratorError } from '@/errors'
-import { SprintStatusSchema, type SprintStatus } from './types'
+import {
+  SprintStatusSchema,
+  type SprintStatus,
+  type StoryStatusValue,
+} from './types'
 
 /**
  * Default path for sprint-status.yaml file
@@ -62,4 +67,97 @@ export async function readSprintStatus(
   }
 
   return result.data
+}
+
+/**
+ * Updates a story's status in sprint-status.yaml
+ *
+ * @param storyKey - Story key to update (e.g., "5-1-sprint-status-updates")
+ * @param newStatus - New status value
+ * @param verbose - Whether to enable debug logging
+ * @param filePath - Path to sprint-status.yaml (defaults to standard location)
+ * @throws {OrchestratorError} With code STORY_NOT_FOUND if story key doesn't exist
+ * @throws {OrchestratorError} With code SPRINT_STATUS_NOT_FOUND if file doesn't exist
+ * @throws {OrchestratorError} With code YAML_PARSE_ERROR if file is invalid
+ */
+export async function updateStoryStatus(
+  storyKey: string,
+  newStatus: StoryStatusValue,
+  verbose: boolean = false,
+  filePath: string = DEFAULT_PATH
+): Promise<void> {
+  log.debug(`Updating story status: ${storyKey} -> ${newStatus}`, verbose)
+
+  // Read current file
+  const file = Bun.file(filePath)
+  const exists = await file.exists()
+
+  if (!exists) {
+    throw new OrchestratorError(
+      'SPRINT_STATUS_NOT_FOUND',
+      `Sprint status file not found: ${filePath}`,
+      { filePath }
+    )
+  }
+
+  // Parse with Document to preserve comments
+  let content: string
+  let doc: ReturnType<typeof parseDocument>
+
+  try {
+    content = await file.text()
+    doc = parseDocument(content)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown parsing error'
+    throw new OrchestratorError(
+      'YAML_PARSE_ERROR',
+      `Failed to parse sprint status YAML: ${message}`,
+      { filePath, originalError: message }
+    )
+  }
+
+  // Validate structure
+  const parsed = doc.toJS()
+  const result = SprintStatusSchema.safeParse(parsed)
+
+  if (!result.success) {
+    throw new OrchestratorError(
+      'YAML_PARSE_ERROR',
+      'Sprint status file has invalid structure',
+      { filePath, validationErrors: result.error.flatten() }
+    )
+  }
+
+  // Verify story exists
+  const currentStatus = result.data.development_status[storyKey]
+  if (currentStatus === undefined) {
+    throw new OrchestratorError(
+      'STORY_NOT_FOUND',
+      `Story ${storyKey} not found in sprint-status.yaml`,
+      { storyKey, filePath }
+    )
+  }
+
+  // Update status in the document (preserves comments)
+  doc.setIn(['development_status', storyKey], newStatus)
+
+  // Re-validate after mutation
+  const validateResult = SprintStatusSchema.safeParse(doc.toJS())
+  if (!validateResult.success) {
+    throw new OrchestratorError(
+      'YAML_PARSE_ERROR',
+      'Invalid sprint status after update',
+      { validationErrors: validateResult.error.flatten() }
+    )
+  }
+
+  // Serialize back to YAML (preserves comments)
+  const newContent = doc.toString()
+
+  // Atomic write: temp file + rename
+  const tempPath = `${filePath}.tmp`
+  await Bun.write(tempPath, newContent)
+  await rename(tempPath, filePath)
+
+  log.info(`Story ${storyKey}: Status updated ${currentStatus} -> ${newStatus}`)
 }

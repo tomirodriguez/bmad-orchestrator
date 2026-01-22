@@ -4,6 +4,36 @@ import { registerProcess, unregisterProcess } from './process-manager'
 import type { ClaudeExecuteOptions, ClaudeExecuteResult } from './types'
 
 /**
+ * Consumes a ReadableStream, optionally streaming to console in real-time
+ *
+ * @param stream - The ReadableStream to consume
+ * @param streamToConsole - Whether to write chunks to stdout in real-time
+ * @returns Promise resolving to the complete output string
+ */
+async function consumeStream(
+  stream: ReadableStream<Uint8Array> | null,
+  streamToConsole = false
+): Promise<string> {
+  if (!stream) return ''
+
+  const decoder = new TextDecoder()
+  const chunks: string[] = []
+  const writer = streamToConsole ? Bun.stdout.writer() : null
+
+  for await (const chunk of stream) {
+    const text = decoder.decode(chunk, { stream: true })
+    chunks.push(text)
+
+    if (writer) {
+      writer.write(chunk)
+      writer.flush()
+    }
+  }
+
+  return chunks.join('')
+}
+
+/**
  * Executes Claude Code with the given prompt
  *
  * @param prompt - The prompt to send to Claude Code
@@ -15,7 +45,7 @@ export async function executeClaudeCode(
   prompt: string,
   options: ClaudeExecuteOptions = {}
 ): Promise<ClaudeExecuteResult> {
-  const { cwd = process.cwd(), verbose = false } = options
+  const { cwd = process.cwd(), verbose = false, streamOutput = false } = options
 
   log.info('Spawning Claude Code...')
   log.debug(`Prompt: ${prompt.slice(0, 100)}${prompt.length > 100 ? '...' : ''}`, verbose)
@@ -55,30 +85,22 @@ export async function executeClaudeCode(
   registerProcess(pid)
   log.info(`Claude Code spawned (PID: ${pid})`)
 
-  // Capture stdout and stderr using Bun's readable property
-  // When stdout/stderr is 'pipe', the readable property gives us a ReadableStream
-  const stdoutStream = proc.stdout
-  const stderrStream = proc.stderr
+  // Get streams
+  const stdoutStream = proc.stdout instanceof ReadableStream ? proc.stdout : null
+  const stderrStream = proc.stderr instanceof ReadableStream ? proc.stderr : null
 
-  // Handle case where streams might not be ReadableStream
-  const stdoutPromise = stdoutStream instanceof ReadableStream
-    ? new Response(stdoutStream).text()
-    : Promise.resolve('')
-  const stderrPromise = stderrStream instanceof ReadableStream
-    ? new Response(stderrStream).text()
-    : Promise.resolve('')
-
+  // Consume streams - stdout can stream to console, stderr is usually small
   const [stdout, stderr, exitCode] = await Promise.all([
-    stdoutPromise,
-    stderrPromise,
+    consumeStream(stdoutStream, streamOutput),
+    consumeStream(stderrStream, false),
     proc.exited,
   ])
 
   // Unregister PID after exit
   unregisterProcess(pid)
 
-  // Log output if verbose
-  if (verbose && stdout) {
+  // Log output if verbose and not already streamed
+  if (verbose && stdout && !streamOutput) {
     log.debug(`Claude stdout:\n${stdout}`, true)
   }
   if (stderr) {

@@ -2,6 +2,7 @@ import { describe, test, expect, mock, spyOn, beforeEach, afterEach } from 'bun:
 import { unlinkSync, existsSync } from 'node:fs'
 import { runPipeline } from '@/pipeline/orchestrator'
 import * as statusManager from '@/sprint/status-manager'
+import type { StoryStatusValue } from '@/sprint/types'
 import * as createStory from '@/pipeline/create-story'
 import * as devStory from '@/pipeline/dev-story'
 import * as codeReview from '@/pipeline/code-review'
@@ -98,6 +99,7 @@ function createMockPhaseResult(phase: 'create-story' | 'dev-story' | 'code-revie
 
 describe('pipeline/orchestrator', () => {
   let readSprintStatusSpy: ReturnType<typeof spyOn>
+  let updateStoryStatusSpy: ReturnType<typeof spyOn>
   let executeCreateStorySpy: ReturnType<typeof spyOn>
   let executeDevStorySpy: ReturnType<typeof spyOn>
   let executeCodeReviewSpy: ReturnType<typeof spyOn>
@@ -118,6 +120,7 @@ describe('pipeline/orchestrator', () => {
 
     // Set up spies on module functions
     readSprintStatusSpy = spyOn(statusManager, 'readSprintStatus')
+    updateStoryStatusSpy = spyOn(statusManager, 'updateStoryStatus').mockResolvedValue(undefined)
     executeCreateStorySpy = spyOn(createStory, 'executeCreateStory')
     executeDevStorySpy = spyOn(devStory, 'executeDevStory')
     executeCodeReviewSpy = spyOn(codeReview, 'executeCodeReview')
@@ -141,6 +144,7 @@ describe('pipeline/orchestrator', () => {
   afterEach(() => {
     // Restore all mocks
     readSprintStatusSpy.mockRestore()
+    updateStoryStatusSpy.mockRestore()
     executeCreateStorySpy.mockRestore()
     executeDevStorySpy.mockRestore()
     executeCodeReviewSpy.mockRestore()
@@ -554,6 +558,169 @@ describe('pipeline/orchestrator', () => {
         await runPipeline(1, { onError: 'skip' })
 
         expect(logWarnSpy).toHaveBeenCalledWith('Story 1-2-feature: Phase failed, skipping to next story...')
+      })
+    })
+
+    describe('story status updates', () => {
+      test('updates status to in-progress before processing story (AC #2)', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        // Should have called updateStoryStatus with 'in-progress' before processing
+        expect(updateStoryStatusSpy).toHaveBeenCalledWith('1-2-feature', 'in-progress', false)
+      })
+
+      test('updates status to done after all phases complete (AC #3)', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        // Should have called updateStoryStatus with 'done' after all phases complete
+        expect(updateStoryStatusSpy).toHaveBeenCalledWith('1-2-feature', 'done', false)
+      })
+
+      test('calls updateStoryStatus twice per story (in-progress then done)', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        // Two calls per story: in-progress before, done after
+        expect(updateStoryStatusSpy).toHaveBeenCalledTimes(2)
+      })
+
+      test('status update to in-progress is called before phase execution', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+        const callOrder: string[] = []
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        updateStoryStatusSpy.mockImplementation(async (_key: string, status: StoryStatusValue) => {
+          callOrder.push(`status-${status}`)
+        })
+        executeCreateStorySpy.mockImplementation(async () => {
+          callOrder.push('create-story')
+          return createMockPhaseResult('create-story')
+        })
+        executeDevStorySpy.mockImplementation(async () => {
+          callOrder.push('dev-story')
+          return createMockPhaseResult('dev-story')
+        })
+        executeCodeReviewSpy.mockImplementation(async () => {
+          callOrder.push('code-review')
+          return createMockPhaseResult('code-review')
+        })
+
+        await runPipeline(1)
+
+        // in-progress should come before any phase
+        const inProgressIndex = callOrder.indexOf('status-in-progress')
+        const createStoryIndex = callOrder.indexOf('create-story')
+        expect(inProgressIndex).toBeLessThan(createStoryIndex)
+      })
+
+      test('status update to done is called after all phases complete', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+        const callOrder: string[] = []
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        updateStoryStatusSpy.mockImplementation(async (_key: string, status: StoryStatusValue) => {
+          callOrder.push(`status-${status}`)
+        })
+        executeCreateStorySpy.mockImplementation(async () => {
+          callOrder.push('create-story')
+          return createMockPhaseResult('create-story')
+        })
+        executeDevStorySpy.mockImplementation(async () => {
+          callOrder.push('dev-story')
+          return createMockPhaseResult('dev-story')
+        })
+        executeCodeReviewSpy.mockImplementation(async () => {
+          callOrder.push('code-review')
+          return createMockPhaseResult('code-review')
+        })
+
+        await runPipeline(1)
+
+        // done should come after all phases
+        const doneIndex = callOrder.indexOf('status-done')
+        const codeReviewIndex = callOrder.indexOf('code-review')
+        expect(doneIndex).toBeGreaterThan(codeReviewIndex)
+      })
+
+      test('logs warning when status update to in-progress fails (non-blocking)', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        updateStoryStatusSpy
+          .mockRejectedValueOnce(new Error('Status update failed'))
+          .mockResolvedValue(undefined)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        const result = await runPipeline(1)
+
+        // Pipeline should still succeed
+        expect(result.success).toBe(true)
+        expect(result.storiesProcessed).toBe(1)
+
+        // Warning should be logged
+        expect(logWarnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('Failed to update story status to in-progress')
+        )
+      })
+
+      test('logs warning when status update to done fails (non-blocking)', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        updateStoryStatusSpy
+          .mockResolvedValueOnce(undefined) // in-progress succeeds
+          .mockRejectedValueOnce(new Error('Status update failed')) // done fails
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        const result = await runPipeline(1)
+
+        // Pipeline should still succeed
+        expect(result.success).toBe(true)
+        expect(result.storiesProcessed).toBe(1)
+
+        // Warning should be logged
+        expect(logWarnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('Failed to update story status to done')
+        )
+      })
+
+      test('does not call status update to done if story processing fails', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        executeCreateStorySpy.mockRejectedValue(new Error('Phase failed'))
+
+        await runPipeline(1, { onError: 'abort' })
+
+        // in-progress should have been called
+        expect(updateStoryStatusSpy).toHaveBeenCalledWith('1-2-feature', 'in-progress', false)
+
+        // done should NOT have been called (processing failed)
+        expect(updateStoryStatusSpy).not.toHaveBeenCalledWith('1-2-feature', 'done', false)
       })
     })
   })

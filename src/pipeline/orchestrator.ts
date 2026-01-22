@@ -1,6 +1,6 @@
 import { log } from '@/logger'
 import { OrchestratorError } from '@/errors'
-import { readSprintStatus } from '@/sprint/status-manager'
+import { readSprintStatus, updateStoryStatus } from '@/sprint/status-manager'
 import { getNextStory, parseStoryKey } from '@/sprint/story-selector'
 import { findResumeStartIndex } from '@/sprint/resume-helper'
 import { saveProgress, loadProgress, clearProgress } from '@/progress/progress-manager'
@@ -243,7 +243,7 @@ export async function runPipeline(
   epicNumber: number,
   options: PipelineOptions = {}
 ): Promise<PipelineResult> {
-  const { verbose = false, onError = 'abort', cwd, resume = false } = options
+  const { verbose = false, streamOutput = false, onError = 'abort', cwd, resume = false } = options
   const startTime = Date.now()
   const errors: StoryError[] = []
   let storiesProcessed = 0
@@ -300,7 +300,7 @@ export async function runPipeline(
     const status = await readSprintStatus(undefined, verbose)
 
     // Phase options to pass to handlers
-    const phaseOptions: PhaseOptions = { verbose, cwd }
+    const phaseOptions: PhaseOptions = { verbose, streamOutput, cwd }
 
     // Get all stories for the epic
     const allStories = getStoriesForEpic(status, epicNumber)
@@ -345,6 +345,14 @@ export async function runPipeline(
       const phaseToStartFrom = isResumingThisStory ? startFromPhase : statusBasedPhase
 
       try {
+        // Update story status to in-progress before processing (non-critical)
+        try {
+          await updateStoryStatus(storyKey, 'in-progress', verbose)
+        } catch (statusError) {
+          const statusMessage = statusError instanceof Error ? statusError.message : String(statusError)
+          log.warn(`Failed to update story status to in-progress: ${statusMessage}`)
+        }
+
         await processStory(
           storyKey,
           epicNumber,
@@ -353,6 +361,14 @@ export async function runPipeline(
           storiesProcessed,
           onError === 'retry'
         )
+
+        // Update story status to done after successful completion (non-critical)
+        try {
+          await updateStoryStatus(storyKey, 'done', verbose)
+        } catch (statusError) {
+          const statusMessage = statusError instanceof Error ? statusError.message : String(statusError)
+          log.warn(`Failed to update story status to done: ${statusMessage}`)
+        }
 
         storiesProcessed++
 

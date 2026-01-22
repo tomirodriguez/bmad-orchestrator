@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'FILE_WRITE_ERROR'
   | 'FILE_READ_ERROR'
   | 'ALREADY_RUNNING'
+  | 'STORY_NOT_FOUND'
 
 /**
  * Custom error class for the orchestrator with typed error codes
