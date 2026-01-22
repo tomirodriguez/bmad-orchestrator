@@ -1,7 +1,6 @@
 import { log } from '@/logger'
 import { OrchestratorError } from '@/errors'
 import { registerProcess, unregisterProcess } from './process-manager'
-import { isComplete } from './completion'
 import type { ClaudeExecuteOptions, ClaudeExecuteResult } from './types'
 
 /**
@@ -86,11 +85,11 @@ export async function executeClaudeCode(
     log.warn(`Claude stderr: ${stderr}`)
   }
 
-  // Determine success
-  const completed = isComplete(stdout)
-  const success = exitCode === 0 && completed
+  // Determine success based on exit code only
+  // Claude Code doesn't emit completion markers - success is determined by exit code
+  const success = exitCode === 0
 
-  log.info(`Claude Code exited (code: ${exitCode}, completed: ${completed})`)
+  log.info(`Claude Code exited (code: ${exitCode})`)
 
   return {
     success,

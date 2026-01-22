@@ -29,6 +29,34 @@ function isValidPhase(value: unknown): value is Phase {
 const PHASES: Phase[] = ['create-story', 'dev-story', 'code-review']
 
 /**
+ * Maps story status to the phase it should start from
+ * Returns null if story should be skipped (already done)
+ *
+ * Status → Phase mapping:
+ * - backlog → create-story (needs story file created)
+ * - ready-for-dev → dev-story (story file exists, ready for implementation)
+ * - in-progress → dev-story (implementation in progress, continue)
+ * - review → code-review (implementation done, needs review)
+ * - done → null (skip entirely)
+ */
+function getStartingPhaseForStatus(status: string): Phase | null {
+  switch (status) {
+    case 'backlog':
+      return 'create-story'
+    case 'ready-for-dev':
+    case 'in-progress':
+      return 'dev-story'
+    case 'review':
+      return 'code-review'
+    case 'done':
+      return null
+    default:
+      // Unknown status - treat as backlog to be safe
+      return 'create-story'
+  }
+}
+
+/**
  * Maximum retry attempts for a phase
  */
 const MAX_RETRIES = 3
@@ -299,18 +327,22 @@ export async function runPipeline(
       const story = allStories[i]
       if (!story) continue
 
-      // Skip stories that aren't in backlog (unless resuming mid-story)
-      const isResumingThisStory = skipCompletedStories && startFromPhase && story.key === lastCompletedKey
-      if (story.status !== 'backlog' && !isResumingThisStory) {
+      // Determine starting phase based on story status
+      const statusBasedPhase = getStartingPhaseForStatus(story.status)
+
+      // Skip completed stories
+      if (statusBasedPhase === null) {
         log.debug(`Skipping ${story.key} (status: ${story.status})`, verbose)
         continue
       }
 
       const storyKey = story.key
 
-      // For the first story being resumed, use the startFromPhase
-      // For subsequent stories, start from the beginning
-      const phaseToStartFrom = (isResumingThisStory && startFromPhase) ? startFromPhase : null
+      // Determine which phase to start from:
+      // 1. If resuming this specific story mid-phase, use the resume phase
+      // 2. Otherwise, use the phase determined by story status
+      const isResumingThisStory = skipCompletedStories && startFromPhase && story.key === lastCompletedKey
+      const phaseToStartFrom = isResumingThisStory ? startFromPhase : statusBasedPhase
 
       try {
         await processStory(
