@@ -1,6 +1,6 @@
 # Story 5.4: Additional CLI Flags
 
-Status: review
+Status: done
 
 ## Story
 
