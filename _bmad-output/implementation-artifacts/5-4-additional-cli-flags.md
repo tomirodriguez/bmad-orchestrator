@@ -1,6 +1,6 @@
 # Story 5.4: Additional CLI Flags
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -489,11 +489,43 @@ Before marking complete, verify:
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### Debug Log References
 
+- All tests pass: 411 pass, 0 fail
+- Typecheck passes with no errors
+- No `as` type casting used
+- No `!` non-null assertions used
+- No barrel files created
+
 ### Completion Notes List
 
+- Added `fromStory?: string` to `PipelineOptions` interface in `src/pipeline/types.ts`
+- Added `-f, --from-story <key>` CLI option to `src/cli.ts` with example in description
+- Created `validateStoryKeyInEpic()` function in `src/sprint/story-selector.ts`:
+  - Supports full key matching (e.g., "1-3-logging")
+  - Supports partial key matching (e.g., "1-3" matches "1-3-logging")
+  - Throws `STORY_NOT_FOUND` error with available keys on failure
+- Integrated `fromStory` option into `src/pipeline/orchestrator.ts`:
+  - `fromStory` takes precedence over resume
+  - Logs "Starting from story: {key}" when used
+  - Skips stories before the target story
+- Added comprehensive tests:
+  - 12 new tests for `validateStoryKeyInEpic()` in `__tests__/sprint/story-selector.test.ts`
+  - 6 new tests for `fromStory` option in `__tests__/pipeline/orchestrator.test.ts`
+  - 5 new tests for `--from-story` CLI option in `__tests__/cli.test.ts`
+  - 2 new tests for `fromStory` in `PipelineOptions` in `__tests__/pipeline/types.test.ts`
+
 ### File List
+
+**Modified:**
+- `src/pipeline/types.ts` - Added `fromStory?: string` to `PipelineOptions`
+- `src/cli.ts` - Added `-f, --from-story` option to run command
+- `src/sprint/story-selector.ts` - Added `validateStoryKeyInEpic()` function
+- `src/pipeline/orchestrator.ts` - Integrated `fromStory` logic
+- `__tests__/pipeline/types.test.ts` - Added tests for `fromStory` in `PipelineOptions`
+- `__tests__/cli.test.ts` - Added tests for `--from-story` CLI option
+- `__tests__/sprint/story-selector.test.ts` - Added tests for `validateStoryKeyInEpic()`
+- `__tests__/pipeline/orchestrator.test.ts` - Added tests for `fromStory` integration
 
