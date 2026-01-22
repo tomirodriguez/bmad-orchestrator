@@ -2,56 +2,85 @@ import { describe, test, expect, mock, spyOn, beforeEach, afterEach } from 'bun:
 import { unlinkSync, existsSync } from 'node:fs'
 import { runPipeline } from '@/pipeline/orchestrator'
 import * as statusManager from '@/sprint/status-manager'
-import * as storySelector from '@/sprint/story-selector'
 import * as createStory from '@/pipeline/create-story'
 import * as devStory from '@/pipeline/dev-story'
 import * as codeReview from '@/pipeline/code-review'
 import * as lockManager from '@/progress/lock-manager'
+import * as progressManager from '@/progress/progress-manager'
+import * as prompt from '@/progress/prompt'
 import * as logger from '@/logger'
 import { OrchestratorError } from '@/errors'
-import type { SprintStatus, Story } from '@/sprint/types'
+import type { SprintStatus } from '@/sprint/types'
 import type { PhaseResult } from '@/pipeline/types'
+import type { ProgressState } from '@/progress/types'
 
 const LOCK_FILE = '.bmad-orchestrator.lock'
+const PROGRESS_FILE = 'progress.txt'
 
-function cleanupLockFile(): void {
+function cleanupFiles(): void {
   try {
     if (existsSync(LOCK_FILE)) unlinkSync(LOCK_FILE)
     if (existsSync(`${LOCK_FILE}.tmp`)) unlinkSync(`${LOCK_FILE}.tmp`)
+    if (existsSync(PROGRESS_FILE)) unlinkSync(PROGRESS_FILE)
+    if (existsSync(`${PROGRESS_FILE}.tmp`)) unlinkSync(`${PROGRESS_FILE}.tmp`)
   } catch {
     // Ignore cleanup errors
   }
 }
 
 /**
- * Creates a mock SprintStatus object
+ * Creates a mock ProgressState object
  */
-function createMockStatus(): SprintStatus {
+function createMockProgress(
+  epicNumber: number,
+  lastKey: string,
+  phase: 'create-story' | 'dev-story' | 'code-review' | null = null,
+  storiesCompleted: number = 1
+): ProgressState {
+  return {
+    epicNumber,
+    lastCompletedStoryKey: lastKey,
+    currentPhase: phase,
+    timestamp: new Date().toISOString(),
+    storiesCompleted,
+  }
+}
+
+/**
+ * Creates a mock SprintStatus with backlog stories
+ */
+function createMockStatus(epicNumber: number = 1, backlogStories: string[] = ['feature', 'tests']): SprintStatus {
+  const development_status: Record<string, string> = {
+    [`epic-${epicNumber}`]: 'in-progress',
+    [`${epicNumber}-1-setup`]: 'done',
+  }
+
+  backlogStories.forEach((title, index) => {
+    development_status[`${epicNumber}-${index + 2}-${title}`] = 'backlog'
+  })
+
+  return {
+    generated: '2026-01-22',
+    project: 'test-project',
+    tracking_system: 'file-system',
+    story_location: '_bmad-output/implementation-artifacts',
+    development_status,
+  }
+}
+
+/**
+ * Creates a mock SprintStatus with no backlog stories
+ */
+function createMockStatusNoBacklog(epicNumber: number = 1): SprintStatus {
   return {
     generated: '2026-01-22',
     project: 'test-project',
     tracking_system: 'file-system',
     story_location: '_bmad-output/implementation-artifacts',
     development_status: {
-      'epic-1': 'in-progress',
-      '1-1-setup': 'done',
-      '1-2-feature': 'backlog',
-      '1-3-tests': 'backlog',
+      [`epic-${epicNumber}`]: 'done',
+      [`${epicNumber}-1-setup`]: 'done',
     },
-  }
-}
-
-/**
- * Creates a mock Story object
- */
-function createMockStory(key: string): Story {
-  const [epicStr, storyStr, ...titleParts] = key.split('-')
-  return {
-    key,
-    epicNumber: parseInt(epicStr ?? '1', 10),
-    storyNumber: parseInt(storyStr ?? '1', 10),
-    title: titleParts.join('-'),
-    status: 'backlog',
   }
 }
 
@@ -69,7 +98,6 @@ function createMockPhaseResult(phase: 'create-story' | 'dev-story' | 'code-revie
 
 describe('pipeline/orchestrator', () => {
   let readSprintStatusSpy: ReturnType<typeof spyOn>
-  let getNextStorySpy: ReturnType<typeof spyOn>
   let executeCreateStorySpy: ReturnType<typeof spyOn>
   let executeDevStorySpy: ReturnType<typeof spyOn>
   let executeCodeReviewSpy: ReturnType<typeof spyOn>
@@ -77,14 +105,19 @@ describe('pipeline/orchestrator', () => {
   let releaseLockSpy: ReturnType<typeof spyOn>
   let logInfoSpy: ReturnType<typeof spyOn>
   let logWarnSpy: ReturnType<typeof spyOn>
+  let logDebugSpy: ReturnType<typeof spyOn>
+  let logErrorSpy: ReturnType<typeof spyOn>
+  let loadProgressSpy: ReturnType<typeof spyOn>
+  let saveProgressSpy: ReturnType<typeof spyOn>
+  let clearProgressSpy: ReturnType<typeof spyOn>
+  let promptResumeSpy: ReturnType<typeof spyOn>
 
   beforeEach(() => {
-    // Clean up any leftover lock files
-    cleanupLockFile()
+    // Clean up any leftover files
+    cleanupFiles()
 
     // Set up spies on module functions
     readSprintStatusSpy = spyOn(statusManager, 'readSprintStatus')
-    getNextStorySpy = spyOn(storySelector, 'getNextStory')
     executeCreateStorySpy = spyOn(createStory, 'executeCreateStory')
     executeDevStorySpy = spyOn(devStory, 'executeDevStory')
     executeCodeReviewSpy = spyOn(codeReview, 'executeCodeReview')
@@ -95,12 +128,19 @@ describe('pipeline/orchestrator', () => {
 
     logInfoSpy = spyOn(logger.log, 'info')
     logWarnSpy = spyOn(logger.log, 'warn')
+    logDebugSpy = spyOn(logger.log, 'debug')
+    logErrorSpy = spyOn(logger.log, 'error')
+
+    // Mock progress manager functions
+    loadProgressSpy = spyOn(progressManager, 'loadProgress').mockResolvedValue(null)
+    saveProgressSpy = spyOn(progressManager, 'saveProgress').mockResolvedValue(undefined)
+    clearProgressSpy = spyOn(progressManager, 'clearProgress').mockResolvedValue(undefined)
+    promptResumeSpy = spyOn(prompt, 'promptResume').mockResolvedValue(false)
   })
 
   afterEach(() => {
     // Restore all mocks
     readSprintStatusSpy.mockRestore()
-    getNextStorySpy.mockRestore()
     executeCreateStorySpy.mockRestore()
     executeDevStorySpy.mockRestore()
     executeCodeReviewSpy.mockRestore()
@@ -108,9 +148,15 @@ describe('pipeline/orchestrator', () => {
     releaseLockSpy.mockRestore()
     logInfoSpy.mockRestore()
     logWarnSpy.mockRestore()
+    logDebugSpy.mockRestore()
+    logErrorSpy.mockRestore()
+    loadProgressSpy.mockRestore()
+    saveProgressSpy.mockRestore()
+    clearProgressSpy.mockRestore()
+    promptResumeSpy.mockRestore()
 
-    // Clean up lock file after each test
-    cleanupLockFile()
+    // Clean up files after each test
+    cleanupFiles()
   })
 
   describe('runPipeline', () => {
@@ -119,21 +165,9 @@ describe('pipeline/orchestrator', () => {
     })
 
     test('processes stories in order until no more backlog stories', async () => {
-      const mockStatus = createMockStatus()
-      const story1 = createMockStory('1-2-feature')
-      const story2 = createMockStory('1-3-tests')
+      const mockStatus = createMockStatus(1, ['feature', 'tests'])
 
       readSprintStatusSpy.mockResolvedValue(mockStatus)
-
-      // First call returns story1, second call returns story2, third call returns null
-      let storyCallCount = 0
-      getNextStorySpy.mockImplementation(() => {
-        storyCallCount++
-        if (storyCallCount === 1) return story1
-        if (storyCallCount === 2) return story2
-        return null
-      })
-
       executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
       executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
       executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
@@ -149,10 +183,9 @@ describe('pipeline/orchestrator', () => {
     })
 
     test('stops when no backlog stories are available', async () => {
-      const mockStatus = createMockStatus()
+      const mockStatus = createMockStatusNoBacklog(1)
 
       readSprintStatusSpy.mockResolvedValue(mockStatus)
-      getNextStorySpy.mockReturnValue(null)
 
       const result = await runPipeline(1)
 
@@ -162,10 +195,9 @@ describe('pipeline/orchestrator', () => {
     })
 
     test('returns result with durationMs', async () => {
-      const mockStatus = createMockStatus()
+      const mockStatus = createMockStatusNoBacklog(1)
 
       readSprintStatusSpy.mockResolvedValue(mockStatus)
-      getNextStorySpy.mockReturnValue(null)
 
       const result = await runPipeline(1)
 
@@ -175,18 +207,9 @@ describe('pipeline/orchestrator', () => {
 
     describe('abort mode', () => {
       test('stops pipeline on first error (default mode)', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-
-        let callCount = 0
-        getNextStorySpy.mockImplementation(() => {
-          callCount++
-          if (callCount === 1) return story1
-          return null
-        })
-
         executeCreateStorySpy.mockRejectedValue(
           new OrchestratorError('PHASE_TIMEOUT', 'Phase failed', { phase: 'create-story' })
         )
@@ -201,11 +224,9 @@ describe('pipeline/orchestrator', () => {
       })
 
       test('logs error details before stopping', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
         executeCreateStorySpy.mockRejectedValue(new Error('Test error'))
 
         const result = await runPipeline(1, { onError: 'abort' })
@@ -217,19 +238,9 @@ describe('pipeline/orchestrator', () => {
 
     describe('skip mode', () => {
       test('continues to next story on error', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
-        const story2 = createMockStory('1-3-tests')
+        const mockStatus = createMockStatus(1, ['feature', 'tests'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-
-        let callCount = 0
-        getNextStorySpy.mockImplementation(() => {
-          callCount++
-          if (callCount === 1) return story1
-          if (callCount === 2) return story2
-          return null
-        })
 
         // First story fails at create-story phase
         executeCreateStorySpy
@@ -248,11 +259,9 @@ describe('pipeline/orchestrator', () => {
       })
 
       test('tracks skipped stories in result', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
         executeCreateStorySpy.mockRejectedValue(new Error('Phase failed'))
 
         const result = await runPipeline(1, { onError: 'skip' })
@@ -264,11 +273,9 @@ describe('pipeline/orchestrator', () => {
 
     describe('retry mode', () => {
       test('succeeds on first attempt without retrying', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
 
         // Success on first attempt
         executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
@@ -283,11 +290,9 @@ describe('pipeline/orchestrator', () => {
       })
 
       test('executes all phases for each story in retry mode', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
 
         executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
         executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
@@ -300,23 +305,14 @@ describe('pipeline/orchestrator', () => {
         expect(executeDevStorySpy).toHaveBeenCalledTimes(1)
         expect(executeCodeReviewSpy).toHaveBeenCalledTimes(1)
       })
-
-      // NOTE: Tests for retry with backoff timing (3 attempts with 1s, 3s delays)
-      // are intentionally omitted to avoid long test execution times.
-      // The retry backoff logic (baseMs * 3^attempt) is verified through:
-      // 1. The "succeeds on first attempt" test above verifies retry mode works
-      // 2. Code review validates the backoff formula implementation
-      // 3. Integration testing during development confirmed backoff behavior
     })
 
     describe('phase execution order', () => {
       test('executes phases in order: create-story -> dev-story -> code-review', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
         const callOrder: string[] = []
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
 
         executeCreateStorySpy.mockImplementation(async () => {
           callOrder.push('create-story')
@@ -339,11 +335,9 @@ describe('pipeline/orchestrator', () => {
 
     describe('verbose option', () => {
       test('passes verbose option to phase handlers', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
         executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
         executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
         executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
@@ -356,11 +350,9 @@ describe('pipeline/orchestrator', () => {
 
     describe('cwd option', () => {
       test('passes cwd option to phase handlers', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
         executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
         executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
         executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
@@ -371,12 +363,136 @@ describe('pipeline/orchestrator', () => {
       })
     })
 
-    describe('logging output', () => {
-      test('logs Epic N: Starting... at pipeline start (AC #3)', async () => {
-        const mockStatus = createMockStatus()
+    describe('resume functionality', () => {
+      test('prompts user when progress exists without --resume flag (AC #1)', async () => {
+        const mockStatus = createMockStatusNoBacklog(1)
+        const existingProgress = createMockProgress(1, '1-1-setup')
+
+        loadProgressSpy.mockResolvedValue(existingProgress)
+        promptResumeSpy.mockResolvedValue(false)
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+
+        await runPipeline(1)
+
+        expect(promptResumeSpy).toHaveBeenCalledWith(existingProgress)
+      })
+
+      test('auto-resumes with --resume flag without prompting (AC #2)', async () => {
+        const mockStatus = createMockStatusNoBacklog(1)
+        const existingProgress = createMockProgress(1, '1-1-setup')
+
+        loadProgressSpy.mockResolvedValue(existingProgress)
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+
+        await runPipeline(1, { resume: true })
+
+        expect(promptResumeSpy).not.toHaveBeenCalled()
+        expect(logInfoSpy).toHaveBeenCalledWith(expect.stringContaining('Resuming from Story'))
+      })
+
+      test('clears progress and starts fresh when user declines resume (AC #7)', async () => {
+        const mockStatus = createMockStatusNoBacklog(1)
+        const existingProgress = createMockProgress(1, '1-1-setup')
+
+        loadProgressSpy.mockResolvedValue(existingProgress)
+        promptResumeSpy.mockResolvedValue(false)
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+
+        await runPipeline(1)
+
+        expect(clearProgressSpy).toHaveBeenCalled()
+        expect(logInfoSpy).toHaveBeenCalledWith('User declined resume, starting fresh')
+      })
+
+      test('starts fresh when no progress file exists (AC #6)', async () => {
+        const mockStatus = createMockStatusNoBacklog(1)
+
+        loadProgressSpy.mockResolvedValue(null)
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+
+        await runPipeline(1)
+
+        expect(promptResumeSpy).not.toHaveBeenCalled()
+        expect(clearProgressSpy).not.toHaveBeenCalled()
+      })
+
+      test('logs "Resuming from Story X-Y, phase: {phase}" when resuming (AC #5)', async () => {
+        // Mock status with the story that has the progress phase set
+        const mockStatus: SprintStatus = {
+          generated: '2026-01-22',
+          project: 'test-project',
+          tracking_system: 'file-system',
+          story_location: '_bmad-output/implementation-artifacts',
+          development_status: {
+            'epic-1': 'in-progress',
+            '1-1-setup': 'in-progress', // Story being resumed (mid-phase)
+          },
+        }
+        const existingProgress = createMockProgress(1, '1-1-setup', 'dev-story')
+
+        loadProgressSpy.mockResolvedValue(existingProgress)
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        // Mock the phase executors for the story being resumed
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1, { resume: true })
+
+        expect(logInfoSpy).toHaveBeenCalledWith('Resuming from Story 1-1-setup, phase: dev-story')
+      })
+
+      test('clears progress when epic number does not match', async () => {
+        const mockStatus = createMockStatusNoBacklog(1)
+        const existingProgress = createMockProgress(2, '2-1-other') // Epic 2, but running Epic 1
+
+        loadProgressSpy.mockResolvedValue(existingProgress)
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+
+        await runPipeline(1)
+
+        expect(clearProgressSpy).toHaveBeenCalled()
+        expect(logWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Progress file is for Epic 2'))
+      })
+
+      test('saves progress before each phase starts (AC #4)', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValue(null)
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1)
+
+        // Should save progress 3 times (before each phase) + 1 time after story completes
+        expect(saveProgressSpy).toHaveBeenCalledTimes(4)
+
+        // Verify each phase save includes the phase name
+        expect(saveProgressSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ currentPhase: 'create-story' }),
+          false
+        )
+        expect(saveProgressSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ currentPhase: 'dev-story' }),
+          false
+        )
+        expect(saveProgressSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ currentPhase: 'code-review' }),
+          false
+        )
+        // Final save between stories has null phase
+        expect(saveProgressSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ currentPhase: null }),
+          false
+        )
+      })
+    })
+
+    describe('logging output', () => {
+      test('logs Epic N: Starting... at pipeline start (AC #3)', async () => {
+        const mockStatus = createMockStatusNoBacklog(3)
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
 
         await runPipeline(3)
 
@@ -384,28 +500,24 @@ describe('pipeline/orchestrator', () => {
       })
 
       test('logs Story X-Y: Phase phase when phase starts (AC #4)', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('2-5-feature')
+        const mockStatus = createMockStatus(2, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
         executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
         executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
         executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
 
         await runPipeline(2)
 
-        expect(logInfoSpy).toHaveBeenCalledWith('Story 2-5-feature: Create Story phase')
-        expect(logInfoSpy).toHaveBeenCalledWith('Story 2-5-feature: Dev Story phase')
-        expect(logInfoSpy).toHaveBeenCalledWith('Story 2-5-feature: Code Review phase')
+        expect(logInfoSpy).toHaveBeenCalledWith('Story 2-2-feature: Create Story phase')
+        expect(logInfoSpy).toHaveBeenCalledWith('Story 2-2-feature: Dev Story phase')
+        expect(logInfoSpy).toHaveBeenCalledWith('Story 2-2-feature: Code Review phase')
       })
 
       test('logs Story X-Y: ✓ Complete when story finishes (AC #5)', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
         executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
         executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
         executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
@@ -415,23 +527,10 @@ describe('pipeline/orchestrator', () => {
         expect(logInfoSpy).toHaveBeenCalledWith('Story 1-2-feature: ✓ Complete')
       })
 
-      test('logs Epic N: No more backlog stories when no stories available (AC #6)', async () => {
-        const mockStatus = createMockStatus()
-
-        readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValue(null)
-
-        await runPipeline(5)
-
-        expect(logInfoSpy).toHaveBeenCalledWith('Epic 5: No more backlog stories')
-      })
-
       test('logs pipeline completion summary', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
         executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
         executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
         executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
@@ -447,11 +546,9 @@ describe('pipeline/orchestrator', () => {
       })
 
       test('logs skip warning when phase fails in skip mode (AC #8)', async () => {
-        const mockStatus = createMockStatus()
-        const story1 = createMockStory('1-2-feature')
+        const mockStatus = createMockStatus(1, ['feature'])
 
         readSprintStatusSpy.mockResolvedValue(mockStatus)
-        getNextStorySpy.mockReturnValueOnce(story1).mockReturnValue(null)
         executeCreateStorySpy.mockRejectedValue(new Error('Phase failed'))
 
         await runPipeline(1, { onError: 'skip' })

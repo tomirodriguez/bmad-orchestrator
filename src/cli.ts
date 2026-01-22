@@ -12,6 +12,7 @@ interface RunOptions {
   epic: string
   verbose: boolean
   onError: 'abort' | 'retry' | 'skip'
+  resume: boolean
 }
 
 /**
@@ -59,6 +60,7 @@ program
     },
     'abort'
   )
+  .option('-r, --resume', 'Auto-resume from previous progress without prompting', false)
   .action(async (options: RunOptions) => {
     try {
       const epicNumber = validateEpicNumber(options.epic)
@@ -72,6 +74,7 @@ program
       const result = await runPipeline(epicNumber, {
         verbose: options.verbose,
         onError: options.onError,
+        resume: options.resume,
       })
 
       if (!result.success) {

@@ -64,7 +64,7 @@ development_status:
   epic-4: in-progress
   4-1-progress-file-management: done
   4-2-lock-file-concurrent-run-prevention: done
-  4-3-resume-from-interruption: backlog
+  4-3-resume-from-interruption: done
   epic-4-retrospective: optional
 
   # Epic 5: Version Control & Full CLI Polish

@@ -1,10 +1,13 @@
 import { log } from '@/logger'
 import { OrchestratorError } from '@/errors'
 import { readSprintStatus } from '@/sprint/status-manager'
-import { getNextStory } from '@/sprint/story-selector'
-import { saveProgress } from '@/progress/progress-manager'
+import { getNextStory, parseStoryKey } from '@/sprint/story-selector'
+import { findResumeStartIndex } from '@/sprint/resume-helper'
+import { saveProgress, loadProgress, clearProgress } from '@/progress/progress-manager'
 import { acquireLock, releaseLock } from '@/progress/lock-manager'
+import { promptResume } from '@/progress/prompt'
 import type { ProgressState } from '@/progress/types'
+import type { Story, SprintStatus } from '@/sprint/types'
 import { executeCreateStory } from './create-story'
 import { executeDevStory } from './dev-story'
 import { executeCodeReview } from './code-review'
@@ -19,6 +22,11 @@ function isValidPhase(value: unknown): value is Phase {
     (value === 'create-story' || value === 'dev-story' || value === 'code-review')
   )
 }
+
+/**
+ * All phases in execution order
+ */
+const PHASES: Phase[] = ['create-story', 'dev-story', 'code-review']
 
 /**
  * Maximum retry attempts for a phase
@@ -45,22 +53,64 @@ function getBackoffMs(attempt: number): number {
 }
 
 /**
- * Processes a single story through all three phases
+ * Gets all stories for an epic from sprint status
  */
-async function processStory(storyKey: string, options: PhaseOptions): Promise<void> {
-  // Phase 1: Create Story
-  log.info(`Story ${storyKey}: Create Story phase`)
-  await executeCreateStory(storyKey, options)
+function getStoriesForEpic(status: SprintStatus, epicNumber: number): Story[] {
+  const stories: Story[] = []
 
-  // Phase 2: Dev Story
-  log.info(`Story ${storyKey}: Dev Story phase`)
-  await executeDevStory(storyKey, options)
+  for (const [key, storyStatus] of Object.entries(status.development_status)) {
+    const parsed = parseStoryKey(key)
+    if (!parsed || parsed.epicNumber !== epicNumber) continue
 
-  // Phase 3: Code Review
-  log.info(`Story ${storyKey}: Code Review phase`)
-  await executeCodeReview(storyKey, options)
+    stories.push({
+      key,
+      epicNumber: parsed.epicNumber,
+      storyNumber: parsed.storyNumber,
+      title: parsed.title,
+      status: storyStatus,
+    })
+  }
 
-  log.info(`Story ${storyKey}: ✓ Complete`)
+  // Sort by story number
+  stories.sort((a, b) => a.storyNumber - b.storyNumber)
+  return stories
+}
+
+/**
+ * Gets the human-readable label for a phase
+ */
+function getPhaseLabel(phase: Phase): string {
+  switch (phase) {
+    case 'create-story':
+      return 'Create Story'
+    case 'dev-story':
+      return 'Dev Story'
+    case 'code-review':
+      return 'Code Review'
+    default:
+      return phase
+  }
+}
+
+/**
+ * Executes a phase based on its type
+ */
+async function executePhase(
+  phase: Phase,
+  storyKey: string,
+  options: PhaseOptions
+): Promise<void> {
+  switch (phase) {
+    case 'create-story':
+      await executeCreateStory(storyKey, options)
+      break
+    case 'dev-story':
+      await executeDevStory(storyKey, options)
+      break
+    case 'code-review':
+      await executeCodeReview(storyKey, options)
+      break
+  }
 }
 
 /**
@@ -97,6 +147,64 @@ async function executePhaseWithRetry(
 }
 
 /**
+ * Processes a single story through phases
+ *
+ * @param storyKey - Story key to process
+ * @param epicNumber - Epic number for progress tracking
+ * @param options - Phase execution options
+ * @param startFromPhase - Phase to start from (for resume)
+ * @param currentStoriesCompleted - Count of stories completed so far
+ * @param useRetry - Whether to use retry logic
+ */
+async function processStory(
+  storyKey: string,
+  epicNumber: number,
+  options: PhaseOptions,
+  startFromPhase: Phase | null,
+  currentStoriesCompleted: number,
+  useRetry: boolean
+): Promise<void> {
+  const { verbose = false } = options
+
+  const startIndex = startFromPhase ? PHASES.indexOf(startFromPhase) : 0
+
+  if (startIndex > 0) {
+    const skippedPhases = PHASES.slice(0, startIndex)
+    log.debug(`Skipping completed phases: ${skippedPhases.join(', ')}`, verbose)
+  }
+
+  for (let i = startIndex; i < PHASES.length; i++) {
+    const phase = PHASES[i]
+    if (!phase) continue
+
+    // Save progress BEFORE starting phase (so we can resume from here)
+    const progressState: ProgressState = {
+      epicNumber,
+      lastCompletedStoryKey: storyKey,
+      currentPhase: phase,
+      timestamp: new Date().toISOString(),
+      storiesCompleted: currentStoriesCompleted,
+    }
+    await saveProgress(progressState, verbose)
+
+    log.info(`Story ${storyKey}: ${getPhaseLabel(phase)} phase`)
+
+    if (useRetry) {
+      await executePhaseWithRetry(
+        () => executePhase(phase, storyKey, options),
+        storyKey,
+        phase,
+        verbose
+      )
+    } else {
+      await executePhase(phase, storyKey, options)
+    }
+  }
+
+  log.info(`Story ${storyKey}: ✓ Complete`)
+}
+
+/**
  * Runs the orchestration pipeline for the specified epic
  *
  * @param epicNumber - Epic number to process
@@ -107,15 +215,57 @@ export async function runPipeline(
   epicNumber: number,
   options: PipelineOptions = {}
 ): Promise<PipelineResult> {
-  const { verbose = false, onError = 'abort', cwd } = options
+  const { verbose = false, onError = 'abort', cwd, resume = false } = options
   const startTime = Date.now()
   const errors: StoryError[] = []
   let storiesProcessed = 0
+  let startFromPhase: Phase | null = null
+  let skipCompletedStories = false
+  let lastCompletedKey: string | null = null
 
   // Acquire lock before any processing
   await acquireLock(verbose)
 
   try {
+    // Check for existing progress
+    const existingProgress = await loadProgress(verbose)
+
+    if (existingProgress) {
+      // Validate epic matches
+      if (existingProgress.epicNumber !== epicNumber) {
+        log.warn(`Progress file is for Epic ${existingProgress.epicNumber}, but running Epic ${epicNumber}`)
+        log.warn('Clearing progress and starting fresh')
+        await clearProgress(verbose)
+      } else {
+        // Determine whether to resume
+        let shouldResume = resume
+
+        if (!shouldResume) {
+          shouldResume = await promptResume(existingProgress)
+        }
+
+        if (shouldResume) {
+          const phaseInfo = existingProgress.currentPhase
+            ? `, phase: ${existingProgress.currentPhase}`
+            : ''
+          log.info(`Resuming from Story ${existingProgress.lastCompletedStoryKey}${phaseInfo}`)
+
+          // Track completed stories to skip
+          storiesProcessed = existingProgress.storiesCompleted
+          lastCompletedKey = existingProgress.lastCompletedStoryKey
+          skipCompletedStories = true
+
+          // If we have a currentPhase, we were interrupted mid-story
+          if (existingProgress.currentPhase) {
+            startFromPhase = existingProgress.currentPhase
+          }
+        } else {
+          log.info('User declined resume, starting fresh')
+          await clearProgress(verbose)
+        }
+      }
+    }
+
     log.info(`Epic ${epicNumber}: Starting...`)
 
     // Read sprint status
@@ -124,51 +274,57 @@ export async function runPipeline(
     // Phase options to pass to handlers
     const phaseOptions: PhaseOptions = { verbose, cwd }
 
-    // Main processing loop
-    while (true) {
-      // Get next story to process
-      const story = getNextStory(status, epicNumber, verbose)
+    // Get all stories for the epic
+    const allStories = getStoriesForEpic(status, epicNumber)
 
-      if (!story) {
-        log.info(`Epic ${epicNumber}: No more backlog stories`)
-        break
+    // Determine starting index
+    let startIndex = 0
+    if (skipCompletedStories && lastCompletedKey) {
+      startIndex = findResumeStartIndex(allStories, lastCompletedKey)
+      log.debug(`Resume: Starting from story index ${startIndex}`, verbose)
+
+      // If we're resuming mid-story, we need to process that story first
+      if (startFromPhase) {
+        // Find the story we were interrupted in
+        const interruptedStoryIndex = allStories.findIndex(s => s.key === lastCompletedKey)
+        if (interruptedStoryIndex !== -1) {
+          startIndex = interruptedStoryIndex
+          log.debug(`Resume: Starting mid-story at index ${startIndex}, phase: ${startFromPhase}`, verbose)
+        }
+      }
+    }
+
+    // Main processing loop
+    for (let i = startIndex; i < allStories.length; i++) {
+      const story = allStories[i]
+      if (!story) continue
+
+      // Skip stories that aren't in backlog (unless resuming mid-story)
+      const isResumingThisStory = skipCompletedStories && startFromPhase && story.key === lastCompletedKey
+      if (story.status !== 'backlog' && !isResumingThisStory) {
+        log.debug(`Skipping ${story.key} (status: ${story.status})`, verbose)
+        continue
       }
 
       const storyKey = story.key
 
+      // For the first story being resumed, use the startFromPhase
+      // For subsequent stories, start from the beginning
+      const phaseToStartFrom = (isResumingThisStory && startFromPhase) ? startFromPhase : null
+
       try {
-        if (onError === 'retry') {
-          // Wrap each phase with retry logic
-          log.info(`Story ${storyKey}: Create Story phase`)
-          await executePhaseWithRetry(
-            () => executeCreateStory(storyKey, phaseOptions),
-            storyKey,
-            'create-story',
-            verbose
-          )
-          log.info(`Story ${storyKey}: Dev Story phase`)
-          await executePhaseWithRetry(
-            () => executeDevStory(storyKey, phaseOptions),
-            storyKey,
-            'dev-story',
-            verbose
-          )
-          log.info(`Story ${storyKey}: Code Review phase`)
-          await executePhaseWithRetry(
-            () => executeCodeReview(storyKey, phaseOptions),
-            storyKey,
-            'code-review',
-            verbose
-          )
-          log.info(`Story ${storyKey}: ✓ Complete`)
-        } else {
-          // No retry - direct execution
-          await processStory(storyKey, phaseOptions)
-        }
+        await processStory(
+          storyKey,
+          epicNumber,
+          phaseOptions,
+          phaseToStartFrom,
+          storiesProcessed,
+          onError === 'retry'
+        )
 
         storiesProcessed++
 
-        // Save progress after each story completes
+        // Save progress after story completes (between stories)
         const progressState: ProgressState = {
           epicNumber,
           lastCompletedStoryKey: storyKey,
@@ -178,10 +334,14 @@ export async function runPipeline(
         }
         await saveProgress(progressState, verbose)
 
+        // Clear the startFromPhase after first story is processed
+        startFromPhase = null
+
         // Re-read sprint status for next iteration
         // (story status may have been updated by the workflow)
-        const updatedStatus = await readSprintStatus(undefined, verbose)
-        Object.assign(status, updatedStatus)
+        // Note: We don't need to update status here since we re-check
+        // story.status !== 'backlog' on each iteration anyway
+        await readSprintStatus(undefined, verbose)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         const contextPhase =

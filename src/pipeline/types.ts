@@ -42,6 +42,8 @@ export interface PipelineOptions {
   onError?: ErrorMode
   /** Working directory for Claude Code */
   cwd?: string
+  /** Auto-resume from previous progress without prompting */
+  resume?: boolean
 }
 
 /**
