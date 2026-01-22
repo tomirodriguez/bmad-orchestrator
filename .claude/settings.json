@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pkill -9 -f 'bun (test|run)' 2>/dev/null || true; rm -rf /private/tmp/claude/-Users-tomiardz-Projects-bmad-orchestrator/tasks/* 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
+}
