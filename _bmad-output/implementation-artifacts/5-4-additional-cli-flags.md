@@ -60,12 +60,12 @@ So that **I can start from a specific story**.
   - [x] Run `bun run src/cli.ts run --help` and verify `--from-story` is documented
   - [x] Verify description is clear and includes example
 
-- [ ] Task 7: Verify all modules compile and tests pass
-  - [ ] Run `bun run typecheck` - must pass
-  - [ ] Run `bun test` - all tests must pass
-  - [ ] Verify no `as` type casting used
-  - [ ] Verify no `!` non-null assertions used
-  - [ ] Verify no barrel files created
+- [x] Task 7: Verify all modules compile and tests pass
+  - [x] Run `bun run typecheck` - must pass
+  - [x] Run `bun test` - all tests must pass (411 pass, 0 fail)
+  - [x] Verify no `as` type casting used
+  - [x] Verify no `!` non-null assertions used
+  - [x] Verify no barrel files created
 
 ## Dev Notes
 
