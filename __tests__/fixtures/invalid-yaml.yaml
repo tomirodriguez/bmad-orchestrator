@@ -1,0 +1,6 @@
+this is not: valid yaml
+  - broken indentation
+key: [unclosed bracket
+another key without: proper
+  nested: indentation
+    that: breaks

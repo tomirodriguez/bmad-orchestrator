@@ -1,0 +1,11 @@
+# Test fixture for valid sprint-status.yaml
+generated: 2026-01-22
+project: test-project
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+
+development_status:
+  epic-1: in-progress
+  1-1-setup: done
+  1-2-config: backlog
+  epic-1-retrospective: optional

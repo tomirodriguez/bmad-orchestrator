@@ -1,0 +1,4 @@
+# Valid YAML but wrong structure for SprintStatus
+wrong_key: value
+missing: required_fields
+# No generated, project, tracking_system, story_location, or development_status

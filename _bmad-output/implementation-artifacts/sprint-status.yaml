@@ -48,7 +48,7 @@ development_status:
   # Epic 2: CLI & Sprint Status Reading
   epic-2: in-progress
   2-1-cli-setup-with-run-command: done
-  2-2-sprint-status-reader: backlog
+  2-2-sprint-status-reader: done
   2-3-story-selector: backlog
   epic-2-retrospective: optional
 
