@@ -14,6 +14,7 @@ interface RunOptions {
   onError: 'abort' | 'retry' | 'skip'
   resume: boolean
   noCommit: boolean
+  fromStory?: string
 }
 
 /**
@@ -63,6 +64,7 @@ program
   )
   .option('-r, --resume', 'Auto-resume from previous progress without prompting', false)
   .option('--no-commit', 'Disable auto-commit after story completion', false)
+  .option('-f, --from-story <key>', 'Start from specific story (e.g., 1-3 or 1-3-setup)')
   .action(async (options: RunOptions) => {
     try {
       const epicNumber = validateEpicNumber(options.epic)
@@ -78,6 +80,7 @@ program
         onError: options.onError,
         resume: options.resume,
         noCommit: options.noCommit,
+        fromStory: options.fromStory,
       })
 
       if (!result.success) {

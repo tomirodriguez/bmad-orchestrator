@@ -144,6 +144,29 @@ describe('pipeline/types', () => {
       expect(options.onError).toBe('abort')
       expect(options.cwd).toBe('/project/root')
     })
+
+    test('can include fromStory option', () => {
+      const options: PipelineOptions = { fromStory: '1-3' }
+      expect(options.fromStory).toBe('1-3')
+    })
+
+    test('can include all options including fromStory', () => {
+      const options: PipelineOptions = {
+        verbose: true,
+        onError: 'abort',
+        cwd: '/project/root',
+        resume: false,
+        noCommit: true,
+        fromStory: '2-1-cli-setup',
+      }
+
+      expect(options.verbose).toBe(true)
+      expect(options.onError).toBe('abort')
+      expect(options.cwd).toBe('/project/root')
+      expect(options.resume).toBe(false)
+      expect(options.noCommit).toBe(true)
+      expect(options.fromStory).toBe('2-1-cli-setup')
+    })
   })
 
   describe('StoryError interface', () => {

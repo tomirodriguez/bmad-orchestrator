@@ -1,4 +1,5 @@
 import { log } from '@/logger'
+import { OrchestratorError } from '@/errors'
 import type { ParsedStoryKey, SprintStatus, Story } from './types'
 import { STORY_KEY_PATTERN } from './types'
 
@@ -89,4 +90,67 @@ export function getNextStory(
 
   log.info(`No backlog stories found in Epic ${epicNumber}`)
   return null
+}
+
+/**
+ * Validates that a story key exists in the specified epic
+ *
+ * Supports both full keys (e.g., "1-3-setup") and partial keys (e.g., "1-3")
+ * for user convenience.
+ *
+ * @param status - Parsed SprintStatus object
+ * @param epicNumber - Epic number to search within
+ * @param storyKey - Full or partial story key to find
+ * @param verbose - Whether to enable debug logging
+ * @returns The matched Story
+ * @throws OrchestratorError with STORY_NOT_FOUND if key not found
+ */
+export function validateStoryKeyInEpic(
+  status: SprintStatus,
+  epicNumber: number,
+  storyKey: string,
+  verbose: boolean = false
+): Story {
+  log.debug(`Validating story key "${storyKey}" in Epic ${epicNumber}`, verbose)
+
+  // Get all stories for the epic
+  const epicStories: Story[] = []
+
+  for (const [key, storyStatus] of Object.entries(status.development_status)) {
+    const parsed = parseStoryKey(key)
+    if (!parsed || parsed.epicNumber !== epicNumber) continue
+
+    epicStories.push({
+      key,
+      epicNumber: parsed.epicNumber,
+      storyNumber: parsed.storyNumber,
+      title: parsed.title,
+      status: storyStatus,
+    })
+  }
+
+  // Sort by story number
+  epicStories.sort((a, b) => a.storyNumber - b.storyNumber)
+
+  // Try exact match first
+  const exactMatch = epicStories.find(s => s.key === storyKey)
+  if (exactMatch) {
+    log.debug(`Found exact match: ${exactMatch.key}`, verbose)
+    return exactMatch
+  }
+
+  // Try partial match (e.g., "1-3" matches "1-3-setup")
+  const partialMatch = epicStories.find(s => s.key.startsWith(`${storyKey}-`))
+  if (partialMatch) {
+    log.debug(`Found partial match: ${partialMatch.key}`, verbose)
+    return partialMatch
+  }
+
+  // Not found - throw with available keys
+  const availableKeys = epicStories.map(s => s.key)
+  throw new OrchestratorError(
+    'STORY_NOT_FOUND',
+    `Story "${storyKey}" not found in Epic ${epicNumber}. Available stories: ${availableKeys.join(', ')}`,
+    { storyKey, epicNumber, availableKeys }
+  )
 }

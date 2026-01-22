@@ -48,6 +48,8 @@ export interface PipelineOptions {
   resume?: boolean
   /** Disable auto-commit after story completion */
   noCommit?: boolean
+  /** Start from specific story key (e.g., "1-3" or "1-3-setup") */
+  fromStory?: string
 }
 
 /**

@@ -1,7 +1,7 @@
 import { log } from '@/logger'
 import { OrchestratorError } from '@/errors'
 import { readSprintStatus, updateStoryStatus, checkEpicCompletion } from '@/sprint/status-manager'
-import { getNextStory, parseStoryKey } from '@/sprint/story-selector'
+import { getNextStory, parseStoryKey, validateStoryKeyInEpic } from '@/sprint/story-selector'
 import { findResumeStartIndex } from '@/sprint/resume-helper'
 import { saveProgress, loadProgress, clearProgress } from '@/progress/progress-manager'
 import { acquireLock, releaseLock } from '@/progress/lock-manager'
@@ -244,7 +244,7 @@ export async function runPipeline(
   epicNumber: number,
   options: PipelineOptions = {}
 ): Promise<PipelineResult> {
-  const { verbose = false, onError = 'abort', cwd, resume = false, noCommit = false } = options
+  const { verbose = false, onError = 'abort', cwd, resume = false, noCommit = false, fromStory } = options
   const startTime = Date.now()
   const errors: StoryError[] = []
   let storiesProcessed = 0
@@ -256,41 +256,44 @@ export async function runPipeline(
   await acquireLock(verbose)
 
   try {
-    // Check for existing progress
-    const existingProgress = await loadProgress(verbose)
+    // Check for existing progress (only if not using --from-story)
+    // --from-story takes precedence over resume
+    if (!fromStory) {
+      const existingProgress = await loadProgress(verbose)
 
-    if (existingProgress) {
-      // Validate epic matches
-      if (existingProgress.epicNumber !== epicNumber) {
-        log.warn(`Progress file is for Epic ${existingProgress.epicNumber}, but running Epic ${epicNumber}`)
-        log.warn('Clearing progress and starting fresh')
-        await clearProgress(verbose)
-      } else {
-        // Determine whether to resume
-        let shouldResume = resume
-
-        if (!shouldResume) {
-          shouldResume = await promptResume(existingProgress)
-        }
-
-        if (shouldResume) {
-          const phaseInfo = existingProgress.currentPhase
-            ? `, phase: ${existingProgress.currentPhase}`
-            : ''
-          log.info(`Resuming from Story ${existingProgress.lastCompletedStoryKey}${phaseInfo}`)
-
-          // Track completed stories to skip
-          storiesProcessed = existingProgress.storiesCompleted
-          lastCompletedKey = existingProgress.lastCompletedStoryKey
-          skipCompletedStories = true
-
-          // If we have a currentPhase, we were interrupted mid-story
-          if (existingProgress.currentPhase) {
-            startFromPhase = existingProgress.currentPhase
-          }
-        } else {
-          log.info('User declined resume, starting fresh')
+      if (existingProgress) {
+        // Validate epic matches
+        if (existingProgress.epicNumber !== epicNumber) {
+          log.warn(`Progress file is for Epic ${existingProgress.epicNumber}, but running Epic ${epicNumber}`)
+          log.warn('Clearing progress and starting fresh')
           await clearProgress(verbose)
+        } else {
+          // Determine whether to resume
+          let shouldResume = resume
+
+          if (!shouldResume) {
+            shouldResume = await promptResume(existingProgress)
+          }
+
+          if (shouldResume) {
+            const phaseInfo = existingProgress.currentPhase
+              ? `, phase: ${existingProgress.currentPhase}`
+              : ''
+            log.info(`Resuming from Story ${existingProgress.lastCompletedStoryKey}${phaseInfo}`)
+
+            // Track completed stories to skip
+            storiesProcessed = existingProgress.storiesCompleted
+            lastCompletedKey = existingProgress.lastCompletedStoryKey
+            skipCompletedStories = true
+
+            // If we have a currentPhase, we were interrupted mid-story
+            if (existingProgress.currentPhase) {
+              startFromPhase = existingProgress.currentPhase
+            }
+          } else {
+            log.info('User declined resume, starting fresh')
+            await clearProgress(verbose)
+          }
         }
       }
     }
@@ -308,7 +311,31 @@ export async function runPipeline(
 
     // Determine starting index
     let startIndex = 0
-    if (skipCompletedStories && lastCompletedKey) {
+
+    // Handle --from-story flag (takes precedence over resume)
+    if (fromStory) {
+      const targetStory = validateStoryKeyInEpic(status, epicNumber, fromStory, verbose)
+      const targetIndex = allStories.findIndex(s => s.key === targetStory.key)
+
+      if (targetIndex === -1) {
+        // This shouldn't happen since validateStoryKeyInEpic validates, but be defensive
+        throw new OrchestratorError(
+          'STORY_NOT_FOUND',
+          `Story "${fromStory}" not found in stories list`,
+          { fromStory, epicNumber }
+        )
+      }
+
+      startIndex = targetIndex
+      log.info(`Starting from story: ${targetStory.key}`)
+
+      // Skip stories before the target
+      if (startIndex > 0) {
+        const skippedStories = allStories.slice(0, startIndex).map(s => s.key)
+        log.debug(`Skipping ${startIndex} stories: ${skippedStories.join(', ')}`, verbose)
+      }
+    } else if (skipCompletedStories && lastCompletedKey) {
+      // Existing resume logic (only if --from-story not provided)
       startIndex = findResumeStartIndex(allStories, lastCompletedKey)
       log.debug(`Resume: Starting from story index ${startIndex}`, verbose)
 

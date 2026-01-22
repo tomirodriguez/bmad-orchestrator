@@ -1,6 +1,7 @@
 import { describe, test, expect, spyOn, beforeEach, afterEach } from 'bun:test'
-import { getNextStory, parseStoryKey } from '@/sprint/story-selector'
+import { getNextStory, parseStoryKey, validateStoryKeyInEpic } from '@/sprint/story-selector'
 import { log } from '@/logger'
+import { OrchestratorError } from '@/errors'
 import type { SprintStatus } from '@/sprint/types'
 
 describe('sprint/story-selector', () => {
@@ -276,6 +277,145 @@ describe('sprint/story-selector', () => {
       const story = getNextStory(mixedStatus, 1)
 
       expect(story).toMatchObject({ key: '1-2-second' })
+    })
+  })
+
+  describe('validateStoryKeyInEpic', () => {
+    let infoSpy: ReturnType<typeof spyOn>
+    let debugSpy: ReturnType<typeof spyOn>
+
+    const mockStatusForValidation: SprintStatus = {
+      generated: '2026-01-22',
+      project: 'test-project',
+      tracking_system: 'file-system',
+      story_location: '_bmad-output/implementation-artifacts',
+      development_status: {
+        'epic-1': 'in-progress',
+        '1-1-setup': 'done',
+        '1-2-config': 'done',
+        '1-3-logging': 'backlog',
+        'epic-1-retrospective': 'optional',
+        'epic-2': 'in-progress',
+        '2-1-cli': 'done',
+        '2-2-reader': 'backlog',
+      },
+    }
+
+    beforeEach(() => {
+      infoSpy = spyOn(log, 'info')
+      debugSpy = spyOn(log, 'debug')
+    })
+
+    afterEach(() => {
+      infoSpy.mockRestore()
+      debugSpy.mockRestore()
+    })
+
+    test('finds story by full key', () => {
+      const story = validateStoryKeyInEpic(mockStatusForValidation, 1, '1-3-logging', false)
+      expect(story.key).toBe('1-3-logging')
+      expect(story.epicNumber).toBe(1)
+      expect(story.storyNumber).toBe(3)
+      expect(story.title).toBe('logging')
+    })
+
+    test('finds story by partial key (e.g., "1-3" matches "1-3-logging")', () => {
+      const story = validateStoryKeyInEpic(mockStatusForValidation, 1, '1-3', false)
+      expect(story.key).toBe('1-3-logging')
+    })
+
+    test('returns correct story status', () => {
+      const story = validateStoryKeyInEpic(mockStatusForValidation, 1, '1-1-setup', false)
+      expect(story.status).toBe('done')
+    })
+
+    test('throws STORY_NOT_FOUND for invalid key', () => {
+      expect(() => validateStoryKeyInEpic(mockStatusForValidation, 1, '1-99', false))
+        .toThrow(OrchestratorError)
+    })
+
+    test('throws STORY_NOT_FOUND with correct error code', () => {
+      try {
+        validateStoryKeyInEpic(mockStatusForValidation, 1, '1-99', false)
+        expect(true).toBe(false) // Should not reach here
+      } catch (error) {
+        expect(error).toBeInstanceOf(OrchestratorError)
+        const orchError = error as InstanceType<typeof OrchestratorError>
+        expect(orchError.code).toBe('STORY_NOT_FOUND')
+      }
+    })
+
+    test('throws STORY_NOT_FOUND with availableKeys in context', () => {
+      try {
+        validateStoryKeyInEpic(mockStatusForValidation, 1, '1-99', false)
+        expect(true).toBe(false) // Should not reach here
+      } catch (error) {
+        const orchError = error as InstanceType<typeof OrchestratorError>
+        expect(orchError.context?.availableKeys).toContain('1-1-setup')
+        expect(orchError.context?.availableKeys).toContain('1-2-config')
+        expect(orchError.context?.availableKeys).toContain('1-3-logging')
+      }
+    })
+
+    test('throws STORY_NOT_FOUND when key is for wrong epic', () => {
+      // 2-1-cli exists but is in Epic 2, not Epic 1
+      expect(() => validateStoryKeyInEpic(mockStatusForValidation, 1, '2-1-cli', false))
+        .toThrow(OrchestratorError)
+
+      try {
+        validateStoryKeyInEpic(mockStatusForValidation, 1, '2-1-cli', false)
+      } catch (error) {
+        const orchError = error as InstanceType<typeof OrchestratorError>
+        expect(orchError.code).toBe('STORY_NOT_FOUND')
+      }
+    })
+
+    test('throws STORY_NOT_FOUND for partial key in wrong epic', () => {
+      // 2-1 matches 2-1-cli but searching in Epic 1
+      expect(() => validateStoryKeyInEpic(mockStatusForValidation, 1, '2-1', false))
+        .toThrow(OrchestratorError)
+    })
+
+    test('logs debug info when verbose is true', () => {
+      validateStoryKeyInEpic(mockStatusForValidation, 1, '1-2-config', true)
+
+      expect(debugSpy).toHaveBeenCalledWith(
+        'Validating story key "1-2-config" in Epic 1',
+        true
+      )
+    })
+
+    test('error message contains available story keys', () => {
+      try {
+        validateStoryKeyInEpic(mockStatusForValidation, 1, 'invalid-key', false)
+      } catch (error) {
+        const orchError = error as InstanceType<typeof OrchestratorError>
+        expect(orchError.message).toContain('1-1-setup')
+        expect(orchError.message).toContain('1-2-config')
+        expect(orchError.message).toContain('1-3-logging')
+      }
+    })
+
+    test('works with Epic 2 stories', () => {
+      const story = validateStoryKeyInEpic(mockStatusForValidation, 2, '2-2-reader', false)
+      expect(story.key).toBe('2-2-reader')
+      expect(story.epicNumber).toBe(2)
+    })
+
+    test('partial match finds correct story when multiple could match prefix', () => {
+      const statusWithSimilarKeys: SprintStatus = {
+        ...mockStatusForValidation,
+        development_status: {
+          'epic-3': 'in-progress',
+          '3-1-setup': 'done',
+          '3-10-extra': 'backlog', // 3-1 prefix could partially match this
+          '3-11-more': 'backlog',
+        },
+      }
+
+      // "3-1" should match "3-1-setup" exactly with "-" suffix, not "3-10-extra"
+      const story = validateStoryKeyInEpic(statusWithSimilarKeys, 3, '3-1', false)
+      expect(story.key).toBe('3-1-setup')
     })
   })
 })

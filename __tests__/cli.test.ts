@@ -277,4 +277,75 @@ describe('CLI', () => {
       expect(exitCode).toBe(0)
     })
   })
+
+  describe('--from-story option', () => {
+    test('accepts --from-story flag with full story key', async () => {
+      const proc = spawn([
+        'bun',
+        'run',
+        CLI_PATH,
+        'run',
+        '--epic',
+        '1',
+        '--from-story',
+        '1-3-setup',
+      ])
+      const exitCode = await proc.exited
+
+      expect(exitCode).toBe(0)
+    })
+
+    test('accepts -f shorthand for --from-story', async () => {
+      const proc = spawn([
+        'bun',
+        'run',
+        CLI_PATH,
+        'run',
+        '--epic',
+        '1',
+        '-f',
+        '1-3',
+      ])
+      const exitCode = await proc.exited
+
+      expect(exitCode).toBe(0)
+    })
+
+    test('run command help shows --from-story option', async () => {
+      const proc = spawn(['bun', 'run', CLI_PATH, 'run', '--help'])
+      const output = await new Response(proc.stdout).text()
+      const exitCode = await proc.exited
+
+      expect(exitCode).toBe(0)
+      expect(output).toContain('--from-story')
+      expect(output).toContain('-f')
+    })
+
+    test('run command help shows example for --from-story', async () => {
+      const proc = spawn(['bun', 'run', CLI_PATH, 'run', '--help'])
+      const output = await new Response(proc.stdout).text()
+      const exitCode = await proc.exited
+
+      expect(exitCode).toBe(0)
+      expect(output).toMatch(/--from-story.*1-3|e\.g\.\s*1-3/)
+    })
+
+    test('can be combined with other flags', async () => {
+      const proc = spawn([
+        'bun',
+        'run',
+        CLI_PATH,
+        'run',
+        '--epic',
+        '1',
+        '--verbose',
+        '--from-story',
+        '1-2',
+        '--no-commit',
+      ])
+      const exitCode = await proc.exited
+
+      expect(exitCode).toBe(0)
+    })
+  })
 })

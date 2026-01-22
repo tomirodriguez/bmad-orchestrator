@@ -11,6 +11,7 @@ import * as lockManager from '@/progress/lock-manager'
 import * as progressManager from '@/progress/progress-manager'
 import * as prompt from '@/progress/prompt'
 import * as autoCommit from '@/git/auto-commit'
+import * as storySelector from '@/sprint/story-selector'
 import * as logger from '@/logger'
 import { OrchestratorError } from '@/errors'
 import type { SprintStatus } from '@/sprint/types'
@@ -994,6 +995,193 @@ describe('pipeline/orchestrator', () => {
           expect.any(Object),
           1,
           expect.any(Boolean)
+        )
+      })
+    })
+
+    describe('fromStory option', () => {
+      let validateStoryKeyInEpicSpy: ReturnType<typeof spyOn>
+
+      beforeEach(() => {
+        validateStoryKeyInEpicSpy = spyOn(storySelector, 'validateStoryKeyInEpic')
+      })
+
+      afterEach(() => {
+        validateStoryKeyInEpicSpy.mockRestore()
+      })
+
+      test('skips stories before fromStory (AC #2)', async () => {
+        // Status with 3 stories: 1-1-setup (done), 1-2-feature (backlog), 1-3-tests (backlog)
+        const mockStatus: SprintStatus = {
+          generated: '2026-01-22',
+          project: 'test-project',
+          tracking_system: 'file-system',
+          story_location: '_bmad-output/implementation-artifacts',
+          development_status: {
+            'epic-1': 'in-progress',
+            '1-1-setup': 'done',
+            '1-2-feature': 'backlog',
+            '1-3-tests': 'backlog',
+          },
+        }
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        validateStoryKeyInEpicSpy.mockReturnValue({
+          key: '1-3-tests',
+          epicNumber: 1,
+          storyNumber: 3,
+          title: 'tests',
+          status: 'backlog',
+        })
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        const result = await runPipeline(1, { fromStory: '1-3' })
+
+        // Should only process story 1-3-tests (skipping 1-2-feature)
+        expect(result.storiesProcessed).toBe(1)
+        expect(executeCreateStorySpy).toHaveBeenCalledTimes(1)
+        expect(executeCreateStorySpy).toHaveBeenCalledWith('1-3-tests', expect.any(Object))
+      })
+
+      test('validates fromStory key using validateStoryKeyInEpic', async () => {
+        const mockStatus = createMockStatus(1, ['feature', 'tests'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        validateStoryKeyInEpicSpy.mockReturnValue({
+          key: '1-2-feature',
+          epicNumber: 1,
+          storyNumber: 2,
+          title: 'feature',
+          status: 'backlog',
+        })
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1, { fromStory: '1-2' })
+
+        expect(validateStoryKeyInEpicSpy).toHaveBeenCalledWith(
+          expect.any(Object),
+          1,
+          '1-2',
+          expect.any(Boolean)
+        )
+      })
+
+      test('throws error for invalid fromStory key (AC #3)', async () => {
+        const mockStatus = createMockStatus(1, ['feature'])
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        validateStoryKeyInEpicSpy.mockImplementation(() => {
+          throw new OrchestratorError('STORY_NOT_FOUND', 'Story "1-99" not found', {
+            storyKey: '1-99',
+            availableKeys: ['1-2-feature'],
+          })
+        })
+
+        await expect(runPipeline(1, { fromStory: '1-99' })).rejects.toThrow(OrchestratorError)
+      })
+
+      test('logs "Starting from story: {key}" when fromStory is used', async () => {
+        const mockStatus: SprintStatus = {
+          generated: '2026-01-22',
+          project: 'test-project',
+          tracking_system: 'file-system',
+          story_location: '_bmad-output/implementation-artifacts',
+          development_status: {
+            'epic-1': 'in-progress',
+            '1-1-setup': 'done',
+            '1-2-feature': 'backlog',
+          },
+        }
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        validateStoryKeyInEpicSpy.mockReturnValue({
+          key: '1-2-feature',
+          epicNumber: 1,
+          storyNumber: 2,
+          title: 'feature',
+          status: 'backlog',
+        })
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1, { fromStory: '1-2' })
+
+        expect(logInfoSpy).toHaveBeenCalledWith('Starting from story: 1-2-feature')
+      })
+
+      test('fromStory takes precedence over resume (AC #1)', async () => {
+        const mockStatus: SprintStatus = {
+          generated: '2026-01-22',
+          project: 'test-project',
+          tracking_system: 'file-system',
+          story_location: '_bmad-output/implementation-artifacts',
+          development_status: {
+            'epic-1': 'in-progress',
+            '1-1-setup': 'done',
+            '1-2-feature': 'done',
+            '1-3-tests': 'backlog',
+          },
+        }
+        const existingProgress = createMockProgress(1, '1-1-setup', 'dev-story')
+
+        loadProgressSpy.mockResolvedValue(existingProgress)
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        validateStoryKeyInEpicSpy.mockReturnValue({
+          key: '1-3-tests',
+          epicNumber: 1,
+          storyNumber: 3,
+          title: 'tests',
+          status: 'backlog',
+        })
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        await runPipeline(1, { fromStory: '1-3', resume: true })
+
+        // Should start from 1-3-tests, not from resume position
+        expect(logInfoSpy).toHaveBeenCalledWith('Starting from story: 1-3-tests')
+        // Resume prompt should not be shown when fromStory is used
+        expect(promptResumeSpy).not.toHaveBeenCalled()
+      })
+
+      test('works with partial story key', async () => {
+        const mockStatus: SprintStatus = {
+          generated: '2026-01-22',
+          project: 'test-project',
+          tracking_system: 'file-system',
+          story_location: '_bmad-output/implementation-artifacts',
+          development_status: {
+            'epic-1': 'in-progress',
+            '1-1-setup': 'done',
+            '1-2-feature-implementation': 'backlog',
+          },
+        }
+
+        readSprintStatusSpy.mockResolvedValue(mockStatus)
+        // Simulate partial key resolution
+        validateStoryKeyInEpicSpy.mockReturnValue({
+          key: '1-2-feature-implementation',
+          epicNumber: 1,
+          storyNumber: 2,
+          title: 'feature-implementation',
+          status: 'backlog',
+        })
+        executeCreateStorySpy.mockResolvedValue(createMockPhaseResult('create-story'))
+        executeDevStorySpy.mockResolvedValue(createMockPhaseResult('dev-story'))
+        executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult('code-review'))
+
+        const result = await runPipeline(1, { fromStory: '1-2' })
+
+        expect(result.storiesProcessed).toBe(1)
+        expect(executeCreateStorySpy).toHaveBeenCalledWith(
+          '1-2-feature-implementation',
+          expect.any(Object)
         )
       })
     })
