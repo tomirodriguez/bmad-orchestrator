@@ -288,7 +288,7 @@ describe('CLI', () => {
         '--epic',
         '1',
         '--from-story',
-        '1-3-setup',
+        '1-3-configuration-schema-loader',
       ])
       const exitCode = await proc.exited
 
