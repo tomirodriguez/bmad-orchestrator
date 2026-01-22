@@ -25,7 +25,7 @@ describe('pipeline/code-review', () => {
   })
 
   describe('executeCodeReview', () => {
-    test('calls executeClaudeCode with correct prompt (no storyKey)', async () => {
+    test('calls executeClaudeCode with story path and auto-fix instruction', async () => {
       const mockExecute = spyOn(claude, 'executeClaudeCode').mockResolvedValue({
         success: true,
         stdout: '<promise>COMPLETE</promise>',
@@ -35,9 +35,32 @@ describe('pipeline/code-review', () => {
 
       await executeCodeReview('2-3-story-selector')
 
-      // code-review workflow doesn't include storyKey in prompt
+      // code-review workflow includes story file path and auto-fix instruction
       expect(mockExecute).toHaveBeenCalledWith(
-        '/bmad:bmm:workflows:code-review',
+        expect.stringContaining('/bmad:bmm:workflows:code-review _bmad-output/implementation-artifacts/2-3-story-selector.md'),
+        expect.any(Object)
+      )
+      // Verify auto-fix instruction is included
+      expect(mockExecute).toHaveBeenCalledWith(
+        expect.stringContaining('choose option 1 to fix them automatically'),
+        expect.any(Object)
+      )
+
+      mockExecute.mockRestore()
+    })
+
+    test('uses custom storyFilePath when provided', async () => {
+      const mockExecute = spyOn(claude, 'executeClaudeCode').mockResolvedValue({
+        success: true,
+        stdout: '<promise>COMPLETE</promise>',
+        stderr: '',
+        exitCode: 0,
+      })
+
+      await executeCodeReview('2-3-story-selector', { storyFilePath: '/custom/path/story.md' })
+
+      expect(mockExecute).toHaveBeenCalledWith(
+        expect.stringContaining('/bmad:bmm:workflows:code-review /custom/path/story.md'),
         expect.any(Object)
       )
 

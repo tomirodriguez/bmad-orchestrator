@@ -30,6 +30,8 @@ export interface PhaseOptions {
   verbose?: boolean
   /** Working directory for Claude Code */
   cwd?: string
+  /** Path to the story file (for dev-story and code-review) */
+  storyFilePath?: string
 }
 
 /**

@@ -25,7 +25,7 @@ describe('pipeline/dev-story', () => {
   })
 
   describe('executeDevStory', () => {
-    test('calls executeClaudeCode with correct prompt (no storyKey)', async () => {
+    test('calls executeClaudeCode with correct prompt including story path', async () => {
       const mockExecute = spyOn(claude, 'executeClaudeCode').mockResolvedValue({
         success: true,
         stdout: '<promise>COMPLETE</promise>',
@@ -35,9 +35,27 @@ describe('pipeline/dev-story', () => {
 
       await executeDevStory('2-3-story-selector')
 
-      // dev-story workflow doesn't include storyKey in prompt
+      // dev-story workflow includes story file path for explicit targeting
       expect(mockExecute).toHaveBeenCalledWith(
-        '/bmad:bmm:workflows:dev-story',
+        '/bmad:bmm:workflows:dev-story _bmad-output/implementation-artifacts/2-3-story-selector.md',
+        expect.any(Object)
+      )
+
+      mockExecute.mockRestore()
+    })
+
+    test('uses custom storyFilePath when provided', async () => {
+      const mockExecute = spyOn(claude, 'executeClaudeCode').mockResolvedValue({
+        success: true,
+        stdout: '<promise>COMPLETE</promise>',
+        stderr: '',
+        exitCode: 0,
+      })
+
+      await executeDevStory('2-3-story-selector', { storyFilePath: '/custom/path/story.md' })
+
+      expect(mockExecute).toHaveBeenCalledWith(
+        '/bmad:bmm:workflows:dev-story /custom/path/story.md',
         expect.any(Object)
       )
 

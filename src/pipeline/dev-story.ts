@@ -6,7 +6,7 @@ import type { PhaseResult, PhaseOptions } from './types'
 /**
  * Executes the Dev Story phase using BMAD workflow
  *
- * @param storyKey - Story key for logging (not passed to workflow)
+ * @param storyKey - Story key for logging and path construction
  * @param options - Phase execution options
  * @returns Promise resolving to phase result
  * @throws {OrchestratorError} With code PHASE_TIMEOUT if phase fails
@@ -15,15 +15,16 @@ export async function executeDevStory(
   storyKey: string,
   options: PhaseOptions = {}
 ): Promise<PhaseResult> {
-  const { verbose = false, cwd } = options
+  const { verbose = false, cwd, storyFilePath } = options
   const phase = 'dev-story' as const
 
   log.info(`Story ${storyKey}: Starting ${phase} phase`)
   const startTime = Date.now()
 
   // Build the prompt for BMAD workflow
-  // Note: dev-story doesn't need storyKey - reads from context
-  const prompt = '/bmad:bmm:workflows:dev-story'
+  // Pass story file path explicitly to avoid auto-discovery issues
+  const storyPath = storyFilePath ?? `_bmad-output/implementation-artifacts/${storyKey}.md`
+  const prompt = `/bmad:bmm:workflows:dev-story ${storyPath}`
 
   // Execute Claude Code
   const result = await executeClaudeCode(prompt, { verbose, cwd })
