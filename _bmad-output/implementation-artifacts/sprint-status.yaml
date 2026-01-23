@@ -88,7 +88,7 @@ development_status:
   # Source: Technical Research - Claude SDK Migration (2026-01-22)
   epic-7: in-progress
   7-1-sdk-orchestrator-module: done
-  7-2-bmad-agent-definitions: review
+  7-2-bmad-agent-definitions: done
   7-3-metrics-cost-tracking: backlog
   7-4-custom-mcp-tools: backlog
   7-5-feature-flag-cli-rollback: backlog
