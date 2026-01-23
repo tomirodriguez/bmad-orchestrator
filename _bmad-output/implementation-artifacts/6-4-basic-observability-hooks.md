@@ -1,6 +1,6 @@
 # Story 6.4: Basic Observability Hooks
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -723,8 +723,8 @@ Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### File List
 
-- `src/sdk/hooks.ts` (created) - Observability hooks module with metrics collector
-- `__tests__/sdk/hooks.test.ts` (created) - 33 unit tests for hooks module
+- `src/sdk/hooks.ts` (modified) - Observability hooks module with metrics collector
+- `__tests__/sdk/hooks.test.ts` (modified) - 35 unit tests for hooks module
 
 ### Change Log
 
@@ -733,4 +733,10 @@ Claude Opus 4.5 (claude-opus-4-5-20251101)
   - Implemented ObservabilityMetricsCollector for tracking tool calls and errors
   - Added 33 comprehensive unit tests
   - All tests pass (540 total), typecheck passes
+- 2026-01-22: Code Review Fixes
+  - Fixed empty error message fallback: now properly uses 'Unknown error' when Error.message is empty string
+  - Changed API to return `{ hooks, collector }` so metrics can be retrieved without external collector
+  - Added `CreateObservabilityHooksResult` interface for proper typing
+  - Updated tests to use new API (now 35 tests, 542 total)
+  - Added tests for empty message handling and collector access
 
