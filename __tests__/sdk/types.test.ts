@@ -81,6 +81,10 @@ describe('SDK Types', () => {
       }
       expect(isPartialMessage(message)).toBe(true)
       expect(isAssistantMessage(message)).toBe(false)
+      expect(isResultMessage(message)).toBe(false)
+      expect(isSystemMessage(message)).toBe(false)
+      expect(isUserMessage(message)).toBe(false)
+      expect(isStatusMessage(message)).toBe(false)
     })
 
     test('isStatusMessage returns true for status messages', () => {
@@ -91,6 +95,10 @@ describe('SDK Types', () => {
       }
       expect(isStatusMessage(message)).toBe(true)
       expect(isSystemMessage(message)).toBe(false) // init vs status
+      expect(isAssistantMessage(message)).toBe(false)
+      expect(isResultMessage(message)).toBe(false)
+      expect(isUserMessage(message)).toBe(false)
+      expect(isPartialMessage(message)).toBe(false)
     })
 
     test('isSystemMessage returns false for status messages', () => {
@@ -101,6 +109,28 @@ describe('SDK Types', () => {
       }
       expect(isSystemMessage(message)).toBe(false)
       expect(isStatusMessage(message)).toBe(true)
+    })
+
+    test('isSystemMessage handles edge cases correctly', () => {
+      // Test that init message with all required fields works
+      const initMessage: SDKMessage = {
+        type: 'system',
+        subtype: 'init',
+        session_id: 'test',
+        cwd: '/test',
+        model: 'claude-sonnet-4-5',
+        permissionMode: 'default',
+        tools: [],
+      }
+      expect(isSystemMessage(initMessage)).toBe(true)
+
+      // Test that status message is not confused with init
+      const statusMessage: SDKMessage = {
+        type: 'system',
+        subtype: 'status',
+        status: null,
+      }
+      expect(isSystemMessage(statusMessage)).toBe(false)
     })
   })
 

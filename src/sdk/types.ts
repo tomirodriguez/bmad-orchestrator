@@ -10,6 +10,13 @@
 
 /**
  * Permission mode values supported by the SDK
+ *
+ * - `default`: Standard permission flow, asks for confirmation on edits
+ * - `acceptEdits`: Automatically accept file edits without confirmation
+ * - `bypassPermissions`: Skip all permission checks (use with caution)
+ * - `plan`: Enter planning mode, requires approval before execution
+ * - `delegate`: Delegate decisions to the agent
+ * - `dontAsk`: Don't prompt for any confirmations
  */
 export type SDKPermissionMode =
   | 'default'
