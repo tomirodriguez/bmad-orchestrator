@@ -114,3 +114,15 @@ development_status:
   9-4-remove-cli-flags-from-run-command: done
   9-5-update-pipeline-to-support-all-epics-mode: done
   epic-9-retrospective: optional
+
+  # Epic 10: Terminal User Interface (TUI)
+  # Visual dashboard for tracking story/epic progress with interactive controls
+  # Source: Architecture Document - TUI Feature Architecture (2026-01-23)
+  epic-10: backlog
+  10-1-add-ink-dependencies-and-base-structure: backlog
+  10-2-implement-pipeline-event-emitter: backlog
+  10-3-implement-pipeline-controller-pause-resume: backlog
+  10-4-build-dashboard-components: backlog
+  10-5-implement-display-modes: backlog
+  10-6-add-config-option-and-cli-integration: backlog
+  epic-10-retrospective: optional

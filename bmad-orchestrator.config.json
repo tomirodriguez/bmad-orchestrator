@@ -1,5 +1,5 @@
 {
-  "epic": null,
+  "epic": 10,
   "fromStory": null,
   "verbose": false,
   "onError": "abort",
