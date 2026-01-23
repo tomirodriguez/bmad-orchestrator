@@ -118,8 +118,8 @@ development_status:
   # Epic 10: Terminal User Interface (TUI)
   # Visual dashboard for tracking story/epic progress with interactive controls
   # Source: Architecture Document - TUI Feature Architecture (2026-01-23)
-  epic-10: backlog
-  10-1-add-ink-dependencies-and-base-structure: backlog
+  epic-10: in-progress
+  10-1-add-ink-dependencies-and-base-structure: done
   10-2-implement-pipeline-event-emitter: backlog
   10-3-implement-pipeline-controller-pause-resume: backlog
   10-4-build-dashboard-components: backlog

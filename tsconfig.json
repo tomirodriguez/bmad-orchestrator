@@ -13,7 +13,9 @@
 		"paths": {
 			"@/*": ["src/*"]
 		},
-		"types": ["bun-types"]
+		"types": ["bun-types"],
+		"jsx": "react-jsx",
+		"jsxImportSource": "react"
 	},
 	"include": ["src/**/*", "__tests__/**/*"],
 	"exclude": ["node_modules", "dist"]
