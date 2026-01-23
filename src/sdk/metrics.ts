@@ -8,6 +8,7 @@
  */
 
 import { rename } from "node:fs/promises";
+import { z } from "zod";
 import { OrchestratorError } from "@/errors";
 import { log } from "@/logger";
 import type { ExecutionMetrics, ToolCallMetric } from "@/sdk/types";
@@ -467,6 +468,70 @@ export function createMetricsTracker(
 }
 
 // ============================================================================
+// Zod Schemas for Validation
+// ============================================================================
+
+const queryMetricsSchema = z.object({
+	sessionId: z.string(),
+	prompt: z.string(),
+	agentName: z.string().optional(),
+	durationMs: z.number(),
+	tokens: z.object({
+		input: z.number(),
+		output: z.number(),
+	}),
+	costUsd: z.number(),
+	timestamp: z.coerce.date(),
+	success: z.boolean(),
+	errorCount: z.number(),
+});
+
+const agentMetricsSchema = z.object({
+	agentName: z.string(),
+	invocationCount: z.number(),
+	totalCostUsd: z.number(),
+	avgDurationMs: z.number(),
+	successRate: z.number(),
+	lastInvoked: z.coerce.date(),
+});
+
+const toolMetricsSchema = z.object({
+	toolName: z.string(),
+	callCount: z.number(),
+	successCount: z.number(),
+	failureCount: z.number(),
+	avgLatencyMs: z.number(),
+	totalLatencyMs: z.number(),
+});
+
+const metricsSummarySchema = z.object({
+	sessionCount: z.number(),
+	startTime: z.coerce.date(),
+	endTime: z.coerce.date().optional(),
+	totalDurationMs: z.number(),
+	totalQueries: z.number(),
+	totalCostUsd: z.number(),
+	totalToolCalls: z.number(),
+	tokenUsage: z.object({
+		input: z.number(),
+		output: z.number(),
+		total: z.number(),
+	}),
+	byAgent: z.array(agentMetricsSchema),
+	byTool: z.array(toolMetricsSchema),
+	totalErrors: z.number(),
+	errorMessages: z.array(z.string()),
+});
+
+const persistedMetricsSchema = z.object({
+	version: z.literal("1.0"),
+	generatedAt: z.string(),
+	projectName: z.string(),
+	summary: metricsSummarySchema,
+	queries: z.array(queryMetricsSchema),
+});
+
+// ============================================================================
 // Load Persisted Metrics
 // ============================================================================
 
@@ -488,15 +553,9 @@ export async function loadPersistedMetrics(
 
 	try {
 		const content = await file.json();
-		// Basic validation - check for required fields
-		if (
-			content &&
-			typeof content === "object" &&
-			content.version === "1.0" &&
-			content.summary &&
-			Array.isArray(content.queries)
-		) {
-			return content as PersistedMetrics;
+		const result = persistedMetricsSchema.safeParse(content);
+		if (result.success) {
+			return result.data;
 		}
 		return null;
 	} catch {
