@@ -5,5 +5,6 @@
   "onError": "abort",
   "autoCommit": true,
   "resume": false,
-  "useSDK": false
+  "useSDK": false,
+  "timeout": 1000000
 }
