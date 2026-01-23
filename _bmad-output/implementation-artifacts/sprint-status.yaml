@@ -122,7 +122,7 @@ development_status:
   10-1-add-ink-dependencies-and-base-structure: done
   10-2-implement-pipeline-event-emitter: done
   10-3-implement-pipeline-controller-pause-resume: done
-  10-4-build-dashboard-components: backlog
+  10-4-build-dashboard-components: done
   10-5-implement-display-modes: backlog
   10-6-add-config-option-and-cli-integration: backlog
   epic-10-retrospective: optional
