@@ -1,4 +1,5 @@
 # generated: 2026-01-22
+# updated: 2026-01-23
 # project: bmad-orchestrator
 # tracking_system: file-system
 # story_location: _bmad-output/implementation-artifacts
@@ -103,3 +104,13 @@ development_status:
   8-4-full-pipeline-integration-with-sdk: done
   8-5-documentation-cli-deprecation: done
   epic-8-retrospective: optional
+
+  # Epic 9: Config File Migration
+  # Migrar de CLI flags a archivo de configuración JSON
+  epic-9: in-progress
+  9-1-config-schema-validation: done
+  9-2-config-file-reader: backlog
+  9-3-init-command: backlog
+  9-4-remove-cli-flags-from-run-command: backlog
+  9-5-update-pipeline-to-support-all-epics-mode: backlog
+  epic-9-retrospective: optional

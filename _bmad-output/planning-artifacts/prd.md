@@ -1,45 +1,52 @@
 ---
 stepsCompleted: ['step-01-init', 'step-02-discovery', 'step-03-success', 'step-04-journeys', 'step-05-domain-skipped', 'step-06-innovation-skipped', 'step-07-project-type', 'step-08-scoping', 'step-09-functional', 'step-10-nonfunctional', 'step-11-polish']
-inputDocuments: ['product-brief-bmad-orchestrator-2026-01-21.md', 'research/technical-bmad-orchestrator-feasibility-research-2026-01-21.md']
+inputDocuments: ['product-brief-bmad-orchestrator-2026-01-21.md', 'research/technical-bmad-orchestrator-feasibility-research-2026-01-21.md', 'research/technical-claude-sdk-migration-research-2026-01-22.md']
 workflowType: 'prd'
 documentCounts:
   briefs: 1
-  research: 1
+  research: 2
   brainstorming: 0
   projectDocs: 0
 classification:
   projectType: cli_tool
   domain: developer_tooling
-  complexity: low
+  complexity: medium
   projectContext: greenfield
 date: 2026-01-21
 author: Tomi
 status: complete
+lastEdited: 2026-01-23
+editHistory:
+  - date: 2026-01-23
+    changes: 'Migrated CLI from flags to config file. Removed all CLI flags. Added command init. Added FR33-FR37 for configuration management. Updated Config Schema with full JSON specification.'
+  - date: 2026-01-23
+    changes: 'Updated scope to reflect SDK migration (Epic 6-8). Added FR27-FR32 and NFR10-NFR11 for SDK integration. Updated Risk Mitigation with SDK-specific risks.'
 ---
 
 # Product Requirements Document - bmad-orchestrator
 
 **Author:** Tomi
 **Date:** 2026-01-21
-**Version:** 1.0
+**Version:** 1.2
+**Last Updated:** 2026-01-23
 
 ## Executive Summary
 
-**BMAD Orchestrator** es una herramienta CLI que automatiza la Phase 4 (Implementation) del BMAD Method, ejecutando epics completas overnight sin intervención manual.
+**BMAD Orchestrator** es una herramienta que automatiza la Phase 4 (Implementation) del BMAD Method, ejecutando epics completas overnight sin intervención manual. Soporta dos modos de ejecución: **CLI mode** (spawning Claude Code processes) y **SDK mode** (usando Claude Agent SDK directamente).
 
 **Problema:** La ejecución manual de workflows BMAD (Create Story → Dev Story → Code Review) es repetitiva y consume tiempo que podría dedicarse a planificación y diseño.
 
-**Solución:** Un orchestrator que spawna instancias frescas de Claude Code para cada fase, preservando la filosofía de BMAD de "contexto limpio por workflow" mientras automatiza el ciclo completo.
+**Solución:** Un orchestrator que ejecuta cada fase con contexto limpio, preservando la filosofía de BMAD de "contexto limpio por workflow" mientras automatiza el ciclo completo. El SDK mode agrega streaming en tiempo real, métricas de costo/tokens, y observabilidad mejorada.
 
-**Diferenciador clave:** A diferencia de otros orquestadores que ejecutan todo en un solo contexto, BMAD Orchestrator respeta la separación de fases que hace efectivo al método BMAD.
+**Diferenciador clave:** A diferencia de otros orquestadores que ejecutan todo en un solo contexto, BMAD Orchestrator respeta la separación de fases que hace efectivo al método BMAD. Con SDK mode, además obtiene visibilidad completa de cada operación.
 
-**MVP:** CLI que ejecuta epics overnight con pipeline de 3 fases, progress tracking, y auto-commit por story.
+**Current State:** CLI mode completo + SDK mode con feature flag (`BMAD_USE_SDK=true`).
 
 ## Success Criteria
 
 ### User Success
 
-- Ejecutar `bmad-orchestrator run --epic 1` antes de dormir
+- Configurar epic en `bmad-orchestrator.config.json` y ejecutar `bmad-orchestrator run` antes de dormir
 - Despertar con la épica procesada (múltiples stories a través del ciclo Create → Dev → Review)
 - **El código implementado refleja fielmente los artefactos de BMAD** (PRD, Architecture, Stories)
 - Menos tiempo en ejecución manual de workflows, más tiempo en planificación y diseño
@@ -56,6 +63,9 @@ N/A - Este es un proyecto personal, no un producto comercial.
 - Tests pasan
 - Auto-commit después de cada story completada
 - Pause/resume funciona sin perder progreso
+- SDK mode: Streaming funciona sin pérdida de mensajes
+- SDK mode: Cost tracking reporta correctamente tokens y USD
+- SDK mode: Rollback a CLI mode funciona sin pérdida de funcionalidad
 
 ### Measurable Outcomes
 
@@ -65,44 +75,67 @@ N/A - Este es un proyecto personal, no un producto comercial.
 | **Ejecución completa** | El pipeline corre de principio a fin sin intervención |
 | **Código funcional** | Build + tests pass al finalizar |
 | **Adopción personal** | Uso continuo en proyectos reales |
+| **SDK observability** | 100% de tool calls capturados en metrics |
+| **Cost visibility** | Costo por story visible en summary |
 
 ## Product Scope
 
-### MVP (Phase 1)
+### MVP (Phase 1) - CLI Foundation
 
 **Core Features:**
-- CLI: `run` con flags `--epic`, `--from-story`, `--with-epic-prep`
+- CLI: comandos `run` y `init` sin flags
+- Archivo de configuración JSON (`bmad-orchestrator.config.json`)
 - Pipeline secuencial de 3 fases (Create Story → Dev Story → Code Review)
 - Progress tracking (`progress.txt`)
 - Pause/resume capability
 - Auto-commit por story
-- Detección de completion (token o cambios en sprint-status.yaml)
-- Shell completion (bash/zsh)
+- Detección de completion (token-based pattern matching)
 - Process cleanup garantizado (no zombies)
+- Signal handling (SIGINT, SIGTERM)
 
 **MVP Philosophy:** Problema resuelto mínimo - lo mínimo que demuestra que la automatización overnight funciona mejor que ejecución manual de BMAD.
 
-### Growth (Phase 2)
+### Growth (Phase 2) - SDK Integration ✅ IMPLEMENTED
 
-- TUI con comandos pause/start/exit (estilo Ralph)
-- Archivo de configuración TOML
-- Mejor visualización de progreso
+**SDK Foundation:**
+- Claude Agent SDK integration con streaming
+- Feature flag `BMAD_USE_SDK` para cambiar entre CLI y SDK mode
+- Observability hooks (PreToolUse, PostToolUse, PostToolUseFailure)
+- Métricas y cost tracking por sesión
+- BMAD Agent Definitions para subagent invocation
 
-### Vision (Phase 3)
+**SDK Orchestration:**
+- Módulo sdk-orchestrator centralizado
+- Migración de las 3 fases (Create/Dev/Review) a SDK
+- Session management con streaming en tiempo real
+- Metrics persistence a `_bmad-output/sdk-metrics.json`
+- Rollback capability via feature flag (CLI mode como fallback)
+
+**CLI Enhancements:**
+- `--verbose` flag para streaming de SDK messages
+- Deprecation warnings cuando se usa CLI mode
+- Documentación de migración SDK
+
+### Vision (Phase 3) - Future
 
 - Ejecución paralela de stories independientes
+- Multi-agent orchestration con SDK
 - Custom prompt injection por fase
 - Validation hooks (build check, test run)
 - Integración con CI/CD
+- TUI con comandos pause/start/exit
 
 ### Risk Mitigation
 
 | Riesgo | Mitigación |
 |--------|------------|
-| **Completion detection** | Referencia: Ralph TUI patterns, token-based o status file watching |
-| **Process management** | Referencia: Ralph TUI signal handling |
-| **Context limits** | Usar `--add-dir` selectivo, no cargar todo |
+| **Completion detection** | Token-based pattern matching implementado, status file watching como fallback |
+| **Process management** | Signal handling con PID tracking implementado (CLI mode) |
+| **Context limits** | SDK mode maneja context automáticamente; CLI usa `--add-dir` selectivo |
 | **Quality drift** | Code Review como gate obligatorio |
+| **SDK compatibility issues** | Feature flag permite rollback inmediato a CLI mode |
+| **Cost runaway** | Metrics tracking con alertas si cost excede threshold |
+| **SDK API changes** | Version pinning de SDK dependency |
 
 ## User Journey
 
@@ -115,7 +148,8 @@ Tomi termina de planificar con BMAD (PRD → Architecture → Epics & Stories). 
 
 **Trigger:**
 ```bash
-bmad-orchestrator run --epic 1
+# Config ya tiene epic: 1 configurado
+bmad-orchestrator run
 ```
 
 **Flujo de la experiencia:**
@@ -142,22 +176,18 @@ Tomi despierta, abre terminal:
 
 ### Command Structure
 
-**Main Command:**
+**Comandos disponibles:**
+
 ```bash
-bmad-orchestrator run [options]
+bmad-orchestrator init    # Crear archivo de configuración
+bmad-orchestrator run     # Ejecutar pipeline según configuración
 ```
 
-**Flags:**
-
-| Flag | Descripción |
-|------|-------------|
-| `--epic <n>` | Limitar a epic específica |
-| `--from-story <key>` | Iniciar desde story específica |
-| `--with-epic-prep` | Habilitar preparación de contexto de epic |
+**Filosofía:** Sin flags. Toda la configuración vive en el archivo `bmad-orchestrator.config.json` en la raíz del proyecto. Esto simplifica el uso y permite versionar la configuración junto con el proyecto.
 
 **Shell Completion:**
 - Soporte para bash/zsh autocompletado
-- Tab completion para flags y valores
+- Tab completion para comandos
 
 ### Output Formats
 
@@ -179,9 +209,70 @@ bmad-orchestrator run [options]
 
 ### Config Schema
 
-**Dos opciones de configuración:**
-1. **Menú interactivo** - Selección guiada de opciones
-2. **Archivo de config** - Editable directamente (TOML o similar)
+**Archivo:** `bmad-orchestrator.config.json` (raíz del proyecto)
+
+**Estructura completa:**
+
+```json
+{
+  "epic": 1,
+  "fromStory": null,
+  "verbose": false,
+  "onError": "abort",
+  "autoCommit": true,
+  "resume": false
+}
+```
+
+**Especificación de campos:**
+
+| Campo | Tipo | Default | Descripción |
+|-------|------|---------|-------------|
+| `epic` | `number \| null` | `null` | Epic a procesar. `null` = procesar todas las epics con stories pendientes |
+| `fromStory` | `string \| null` | `null` | Story desde donde iniciar (ej: `"1-3"`, `"2-1-setup"`). `null` = desde la primera pendiente |
+| `verbose` | `boolean` | `false` | Habilitar output detallado de debug |
+| `onError` | `"abort" \| "retry" \| "skip"` | `"abort"` | Comportamiento ante errores: `abort` = detener pipeline, `retry` = reintentar story fallida, `skip` = continuar con siguiente |
+| `autoCommit` | `boolean` | `true` | Crear commit automático después de cada story completada |
+| `resume` | `boolean` | `false` | Auto-resume desde progreso anterior sin prompt de confirmación |
+
+**Comportamiento de defaults:**
+
+1. **Config no existe:** El sistema usa todos los defaults (procesa todas las epics pendientes)
+2. **Campo faltante:** El sistema usa el default para ese campo específico
+3. **Campo con valor explícito:** El sistema usa el valor del config
+
+**Comando `init`:**
+
+```bash
+bmad-orchestrator init
+```
+
+Genera `bmad-orchestrator.config.json` con todos los campos en sus valores default. El usuario puede editarlo manualmente según necesidad.
+
+**Ejemplo: Configuración típica overnight**
+
+```json
+{
+  "epic": 1,
+  "verbose": false,
+  "onError": "skip",
+  "autoCommit": true,
+  "resume": true
+}
+```
+
+**Ejemplo: Debug de una story específica**
+
+```json
+{
+  "epic": 2,
+  "fromStory": "2-3",
+  "verbose": true,
+  "onError": "abort",
+  "autoCommit": false,
+  "resume": false
+}
+```
 
 ### Process Management (CRÍTICO)
 
@@ -228,10 +319,10 @@ Cuando el orchestrator termina (normal o forzado), **TODOS los procesos hijos de
 
 ### CLI Interface
 
-- **FR18:** El usuario puede ejecutar el comando `run` para iniciar el pipeline
-- **FR19:** El usuario puede especificar una epic con `--epic <n>`
-- **FR20:** El usuario puede especificar story inicial con `--from-story <key>`
-- **FR21:** El usuario puede habilitar preparación de epic con `--with-epic-prep`
+- **FR18:** El usuario puede ejecutar el comando `run` para iniciar el pipeline según configuración
+- **FR19:** El usuario puede ejecutar el comando `init` para generar archivo de configuración con defaults
+- **FR20:** El sistema lee configuración desde `bmad-orchestrator.config.json` en raíz del proyecto
+- **FR21:** El sistema aplica valores default cuando el archivo de config no existe o le faltan campos
 
 ### Version Control Integration
 
@@ -244,6 +335,23 @@ Cuando el orchestrator termina (normal o forzado), **TODOS los procesos hijos de
 - **FR25:** El sistema puede mostrar el progreso general (story actual, fase actual)
 - **FR26:** El sistema puede mostrar cuando una story se completa exitosamente
 
+### SDK Integration (Growth Phase)
+
+- **FR27:** El sistema puede ejecutar workflows usando Claude Agent SDK con streaming
+- **FR28:** El sistema puede capturar métricas por sesión (tokens, cost, duration, tool calls)
+- **FR29:** El sistema puede cambiar entre CLI mode y SDK mode via feature flag (`BMAD_USE_SDK`)
+- **FR30:** El sistema puede invocar BMAD agents como subagents via SDK (analyst, architect, pm, dev, sm)
+- **FR31:** El sistema puede persistir métricas de ejecución a archivo JSON
+- **FR32:** El sistema puede mostrar warnings de deprecación cuando CLI mode está activo
+
+### Configuration Management
+
+- **FR33:** El sistema puede leer y parsear archivo JSON de configuración desde raíz del proyecto
+- **FR34:** El sistema puede validar que los valores del config son del tipo esperado
+- **FR35:** El sistema puede generar archivo de configuración con valores default via comando `init`
+- **FR36:** El sistema puede operar sin archivo de config usando defaults para todos los campos
+- **FR37:** El sistema puede procesar todas las epics pendientes cuando `epic` es `null` o no está definido
+
 ## Non-Functional Requirements
 
 ### Reliability
@@ -255,8 +363,10 @@ Cuando el orchestrator termina (normal o forzado), **TODOS los procesos hijos de
 
 ### Integration
 
-- **NFR5:** El sistema debe ser compatible con Claude Code CLI (versión actual)
+- **NFR5:** El sistema debe ser compatible con Claude Code CLI (versión actual) y Claude Agent SDK
 - **NFR6:** Claude Code debe ejecutarse en el directorio del proyecto para heredar skills, subagents, y hooks configurados
 - **NFR7:** El sistema debe leer/escribir sprint-status.yaml sin corromper el formato YAML
 - **NFR8:** Los commits de Git deben seguir convenciones estándar (mensaje descriptivo)
 - **NFR9:** Los workflows de BMAD deben invocarse con los parámetros correctos según documentación
+- **NFR10:** SDK mode debe cargar BMAD Skills correctamente via `settingSources: ['project']`
+- **NFR11:** El sistema debe proveer rollback capability de SDK a CLI sin pérdida de funcionalidad

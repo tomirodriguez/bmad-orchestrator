@@ -5,10 +5,10 @@ inputDocuments:
   - architecture.md
   - research/technical-claude-sdk-migration-research-2026-01-22.md
 status: complete
-completedAt: '2026-01-22'
-totalEpics: 8
-totalStories: 29
-frCoverage: '26/26'
+completedAt: '2026-01-23'
+totalEpics: 9
+totalStories: 34
+frCoverage: '37/37'
 ---
 
 # bmad-orchestrator - Epic Breakdown
@@ -46,10 +46,18 @@ This document provides the complete epic and story breakdown for bmad-orchestrat
 - FR16: El sistema puede terminar todos los procesos hijos cuando el orchestrator termina
 - FR17: El sistema puede detectar cuando un proceso de Claude Code ha terminado
 
-**CLI Interface (FR18-20):**
-- FR18: El usuario puede ejecutar el comando `run` para iniciar el pipeline
-- FR19: El usuario puede especificar una epic con `--epic <n>`
-- FR20: El usuario puede especificar story inicial con `--from-story <key>`
+**CLI Interface (FR18-21):**
+- FR18: El usuario puede ejecutar el comando `run` para iniciar el pipeline según configuración
+- FR19: El usuario puede ejecutar el comando `init` para generar archivo de configuración con defaults
+- FR20: El sistema lee configuración desde `bmad-orchestrator.config.json` en raíz del proyecto
+- FR21: El sistema aplica valores default cuando el archivo de config no existe o le faltan campos
+
+**Configuration Management (FR33-37):**
+- FR33: El sistema puede leer y parsear archivo JSON de configuración desde raíz del proyecto
+- FR34: El sistema puede validar que los valores del config son del tipo esperado
+- FR35: El sistema puede generar archivo de configuración con valores default via comando `init`
+- FR36: El sistema puede operar sin archivo de config usando defaults para todos los campos
+- FR37: El sistema puede procesar todas las epics pendientes cuando `epic` es `null` o no está definido
 
 **Version Control Integration (FR22-23):**
 - FR22: El sistema puede crear un commit automático después de completar cada story
@@ -133,9 +141,15 @@ This document provides the complete epic and story breakdown for bmad-orchestrat
 | FR15 | Epic 3 | Capture OS signals |
 | FR16 | Epic 3 | Terminate child processes on exit |
 | FR17 | Epic 3 | Detect process completion |
-| FR18 | Epic 2 | Run command |
-| FR19 | Epic 2 | --epic flag |
-| FR20 | Epic 5 | --from-story flag |
+| FR18 | Epic 9 | Run command (reads from config) |
+| FR19 | Epic 9 | Init command |
+| FR20 | Epic 9 | Read config file |
+| FR21 | Epic 9 | Apply defaults |
+| FR33 | Epic 9 | Parse JSON config |
+| FR34 | Epic 9 | Validate config types |
+| FR35 | Epic 9 | Generate config with init |
+| FR36 | Epic 9 | Operate without config |
+| FR37 | Epic 9 | Process all epics when epic=null |
 | FR22 | Epic 5 | Auto-commit per story |
 | FR23 | Epic 5 | Generate commit messages |
 | FR24 | Epic 3 | Phase start messages |
@@ -183,6 +197,11 @@ Construir la infraestructura funcional central para orquestación con SDK.
 Migrar los workflows del pipeline a SDK y preparar para producción.
 **Source:** Technical Research - Claude SDK Migration (2026-01-22)
 **Includes:** Migrar Create/Dev/Code Review a SDK, integración pipeline, documentación, deprecar CLI
+
+### Epic 9: Config File Migration
+Migrar de CLI flags a archivo de configuración JSON para simplificar el uso.
+**FRs covered:** FR18-21, FR33-37
+**Includes:** Comando `init`, lectura de config JSON, eliminación de flags CLI, defaults inteligentes
 
 ---
 
@@ -829,5 +848,118 @@ So that **the team can transition to SDK confidently**.
 **And** deprecation warning is logged when CLI mode is used
 **And** `log.warn()` suggests using SDK mode when CLI is active
 **And** future version (documented) will remove CLI mode entirely
+
+---
+
+## Epic 9: Config File Migration
+
+Migrar de CLI flags a archivo de configuración JSON para simplificar el uso y mejorar la experiencia de usuario.
+
+### Story 9.1: Config Schema & Validation
+
+As a **developer**,
+I want **a Zod schema that validates the config file structure**,
+So that **invalid configurations are caught early with clear error messages**.
+
+**Acceptance Criteria:**
+
+**Given** the existing config infrastructure in `src/config/`
+**When** the config schema is updated for the new JSON format
+**Then** `src/config/schema.ts` exports `ConfigFileSchema` with all fields: `epic`, `fromStory`, `verbose`, `onError`, `autoCommit`, `resume`
+**And** `epic` field accepts `number | null` (null = process all epics)
+**And** `fromStory` field accepts `string | null`
+**And** `onError` field accepts enum `"abort" | "retry" | "skip"`
+**And** `verbose`, `autoCommit`, `resume` are booleans
+**And** all fields have sensible defaults defined in schema
+**And** validation errors throw `OrchestratorError` with code `CONFIG_INVALID` and clear message about which field failed
+
+---
+
+### Story 9.2: Config File Reader
+
+As a **developer**,
+I want **to read configuration from `bmad-orchestrator.config.json` in project root**,
+So that **the orchestrator uses file-based configuration instead of CLI flags**.
+
+**Acceptance Criteria:**
+
+**Given** config schema from Story 9.1
+**When** `src/config/loader.ts` is updated
+**Then** `loadConfig()` reads from `bmad-orchestrator.config.json` in `process.cwd()`
+**And** if file doesn't exist, returns default config (all defaults applied)
+**And** if file exists but is invalid JSON, throws `OrchestratorError` with code `CONFIG_PARSE_ERROR`
+**And** if file exists, merges with defaults (file values override defaults)
+**And** missing fields in file use default values
+**And** `log.debug()` reports config source: "file" or "defaults"
+**And** `log.debug()` shows final resolved config values
+
+---
+
+### Story 9.3: Init Command
+
+As a **developer**,
+I want **a command `bmad-orchestrator init` that creates a config file with defaults**,
+So that **users can easily create and customize their configuration**.
+
+**Acceptance Criteria:**
+
+**Given** config schema from Story 9.1
+**When** `init` command is added to CLI
+**Then** running `bmad-orchestrator init` creates `bmad-orchestrator.config.json` in current directory
+**And** created file contains all fields with their default values, formatted with 2-space indentation
+**And** if file already exists, prompts user for confirmation before overwriting
+**And** `log.info()` reports "Created bmad-orchestrator.config.json"
+**And** `log.info()` shows path to created file
+**And** command exits with code 0 on success
+
+**Default config content:**
+```json
+{
+  "epic": null,
+  "fromStory": null,
+  "verbose": false,
+  "onError": "abort",
+  "autoCommit": true,
+  "resume": false
+}
+```
+
+---
+
+### Story 9.4: Remove CLI Flags from Run Command
+
+As a **developer**,
+I want **the `run` command to read all options from config file instead of CLI flags**,
+So that **the CLI is simplified and configuration is centralized**.
+
+**Acceptance Criteria:**
+
+**Given** config reader from Story 9.2
+**When** `src/cli.ts` is updated
+**Then** `run` command has NO flags (previously: `--epic`, `--verbose`, `--on-error`, `--resume`, `--no-commit`, `--from-story`)
+**And** `run` command calls `loadConfig()` to get all options
+**And** all existing functionality works identically using config values
+**And** `runPipeline()` receives options from config instead of CLI args
+**And** `log.info()` at startup shows "Using config from bmad-orchestrator.config.json" or "Using default config"
+**And** `--help` for `run` command explains that options come from config file
+
+---
+
+### Story 9.5: Update Pipeline to Support All-Epics Mode
+
+As a **developer**,
+I want **the pipeline to process all epics when `epic` is null in config**,
+So that **users can run the entire backlog without specifying an epic**.
+
+**Acceptance Criteria:**
+
+**Given** CLI changes from Story 9.4
+**When** pipeline orchestrator handles `epic: null`
+**Then** `runPipeline()` accepts `epicNumber: number | null`
+**And** when `epicNumber` is `null`, all stories with status `backlog` are processed regardless of epic
+**And** stories are still processed in order as defined in sprint-status.yaml
+**And** `log.info()` shows "Processing all epics" when epic is null
+**And** `log.info()` shows "Processing Epic N" when epic is specified
+**And** completion detection works for both modes (all done vs epic done)
 
 ---
