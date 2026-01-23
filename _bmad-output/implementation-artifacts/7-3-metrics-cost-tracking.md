@@ -1,6 +1,6 @@
 # Story 7.3: Metrics & Cost Tracking
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -28,92 +28,92 @@ So that **I can monitor usage and detect anomalies**.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Define metrics types (AC: #1, #2, #3, #4, #5)
-  - [ ] Create `src/sdk/metrics.ts` file
-  - [ ] Define `QueryMetrics` interface: sessionId, prompt, duration, tokens, cost, timestamp
-  - [ ] Define `AgentMetrics` interface: agentName, invocationCount, totalCost, avgDuration
-  - [ ] Define `ToolMetrics` interface: toolName, callCount, successCount, failureCount, avgLatencyMs
-  - [ ] Define `MetricsSummary` interface combining all metric types
-  - [ ] Define `MetricsTrackerConfig` interface: verbose, outputPath, costAlertThreshold
-  - [ ] Define `PersistedMetrics` interface for JSON storage format
+- [x] Task 1: Define metrics types (AC: #1, #2, #3, #4, #5)
+  - [x] Create `src/sdk/metrics.ts` file
+  - [x] Define `QueryMetrics` interface: sessionId, prompt, duration, tokens, cost, timestamp
+  - [x] Define `AgentMetrics` interface: agentName, invocationCount, totalCost, avgDuration
+  - [x] Define `ToolMetrics` interface: toolName, callCount, successCount, failureCount, avgLatencyMs
+  - [x] Define `MetricsSummary` interface combining all metric types
+  - [x] Define `MetricsTrackerConfig` interface: verbose, outputPath, costAlertThreshold
+  - [x] Define `PersistedMetrics` interface for JSON storage format
 
-- [ ] Task 2: Implement MetricsTracker class (AC: #1, #2, #3, #4)
-  - [ ] Create `MetricsTracker` class with private state
-  - [ ] Track queries: `private queries: QueryMetrics[]`
-  - [ ] Track agents: `private agentMetrics: Map<string, AgentMetrics>`
-  - [ ] Track tools: `private toolMetrics: Map<string, ToolMetrics>`
-  - [ ] Track session: startTime, endTime, totalCost
-  - [ ] Implement `recordQuery(metrics: ExecutionMetrics, agentName?: string)` method
-  - [ ] Update agent metrics when agentName is provided
-  - [ ] Update tool metrics from ExecutionMetrics.toolCalls
+- [x] Task 2: Implement MetricsTracker class (AC: #1, #2, #3, #4)
+  - [x] Create `MetricsTracker` class with private state
+  - [x] Track queries: `private queries: QueryMetrics[]`
+  - [x] Track agents: `private agentMetrics: Map<string, AgentMetrics>`
+  - [x] Track tools: `private toolMetrics: Map<string, ToolMetrics>`
+  - [x] Track session: startTime, endTime, totalCost
+  - [x] Implement `recordQuery(metrics: ExecutionMetrics, agentName?: string)` method
+  - [x] Update agent metrics when agentName is provided
+  - [x] Update tool metrics from ExecutionMetrics.toolCalls
 
-- [ ] Task 3: Implement aggregation methods (AC: #3, #4)
-  - [ ] Implement `getAgentMetrics()` returning Map of agent metrics
-  - [ ] Implement `getToolMetrics()` returning Map of tool metrics
-  - [ ] Calculate success rate: `successCount / callCount`
-  - [ ] Calculate average latency: `totalLatency / callCount`
+- [x] Task 3: Implement aggregation methods (AC: #3, #4)
+  - [x] Implement `getAgentMetrics()` returning Map of agent metrics
+  - [x] Implement `getToolMetrics()` returning Map of tool metrics
+  - [x] Calculate success rate: `successCount / callCount`
+  - [x] Calculate average latency: `totalLatency / callCount`
 
-- [ ] Task 4: Implement getMetricsSummary (AC: #5)
-  - [ ] Implement `getMetricsSummary(): MetricsSummary` method
-  - [ ] Include totalQueries, totalCostUsd, totalDurationMs
-  - [ ] Include tokenUsage: { input, output, total }
-  - [ ] Include byAgent: sorted by cost descending
-  - [ ] Include byTool: sorted by call count descending
-  - [ ] Include sessionInfo: startTime, endTime, sessionCount
+- [x] Task 4: Implement getMetricsSummary (AC: #5)
+  - [x] Implement `getMetricsSummary(): MetricsSummary` method
+  - [x] Include totalQueries, totalCostUsd, totalDurationMs
+  - [x] Include tokenUsage: { input, output, total }
+  - [x] Include byAgent: sorted by cost descending
+  - [x] Include byTool: sorted by call count descending
+  - [x] Include sessionInfo: startTime, endTime, sessionCount
 
-- [ ] Task 5: Implement cost alerting (AC: #6)
-  - [ ] Implement `alertIfCostExceeds(threshold: number): boolean` method
-  - [ ] Compare totalCostUsd against threshold
-  - [ ] Use `log.warn()` if exceeded
-  - [ ] Return true if alert was triggered
+- [x] Task 5: Implement cost alerting (AC: #6)
+  - [x] Implement `alertIfCostExceeds(threshold: number): boolean` method
+  - [x] Compare totalCostUsd against threshold
+  - [x] Use `log.warn()` if exceeded
+  - [x] Return true if alert was triggered
 
-- [ ] Task 6: Implement persistence (AC: #7)
-  - [ ] Define default output path: `_bmad-output/sdk-metrics.json`
-  - [ ] Implement `persistMetrics(): Promise<void>` method
-  - [ ] Use atomic writes: write to .tmp, then rename
-  - [ ] Include timestamp in persisted data
-  - [ ] Handle file write errors with `OrchestratorError('FILE_WRITE_ERROR', ...)`
-  - [ ] Implement `loadPersistedMetrics(): Promise<PersistedMetrics | null>` for reading
+- [x] Task 6: Implement persistence (AC: #7)
+  - [x] Define default output path: `_bmad-output/sdk-metrics.json`
+  - [x] Implement `persistMetrics(): Promise<void>` method
+  - [x] Use atomic writes: write to .tmp, then rename
+  - [x] Include timestamp in persisted data
+  - [x] Handle file write errors with `OrchestratorError('FILE_WRITE_ERROR', ...)`
+  - [x] Implement `loadPersistedMetrics(): Promise<PersistedMetrics | null>` for reading
 
-- [ ] Task 7: Implement logging summary (AC: #8)
-  - [ ] Implement `logSummary(): void` method
-  - [ ] Use `log.info()` for summary
-  - [ ] Format: `SDK Session Complete: $X.XXXX total cost, N queries, M tool calls`
-  - [ ] Include duration in human-readable format
+- [x] Task 7: Implement logging summary (AC: #8)
+  - [x] Implement `logSummary(): void` method
+  - [x] Use `log.info()` for summary
+  - [x] Format: `SDK Session Complete: $X.XXXX total cost, N queries, M tool calls`
+  - [x] Include duration in human-readable format
 
-- [ ] Task 8: Implement factory function (AC: #1)
-  - [ ] Implement `createMetricsTracker(config?: MetricsTrackerConfig): MetricsTracker` function
-  - [ ] Support config.verbose for debug logging
-  - [ ] Support config.outputPath for custom persistence path
-  - [ ] Support config.costAlertThreshold for automatic alerting
-  - [ ] Log initialization message with `log.info()`
+- [x] Task 8: Implement factory function (AC: #1)
+  - [x] Implement `createMetricsTracker(config?: MetricsTrackerConfig): MetricsTracker` function
+  - [x] Support config.verbose for debug logging
+  - [x] Support config.outputPath for custom persistence path
+  - [x] Support config.costAlertThreshold for automatic alerting
+  - [x] Log initialization message with `log.info()`
 
-- [ ] Task 9: Implement reset functionality
-  - [ ] Implement `reset(): void` method
-  - [ ] Clear all tracked metrics
-  - [ ] Reset session startTime
-  - [ ] Useful for multi-session tracking
+- [x] Task 9: Implement reset functionality
+  - [x] Implement `reset(): void` method
+  - [x] Clear all tracked metrics
+  - [x] Reset session startTime
+  - [x] Useful for multi-session tracking
 
-- [ ] Task 10: Create unit tests (All ACs)
-  - [ ] Create `__tests__/sdk/metrics.test.ts`
-  - [ ] Test `createMetricsTracker()` returns valid tracker
-  - [ ] Test `recordQuery()` updates query list
-  - [ ] Test `recordQuery()` with agentName updates agent metrics
-  - [ ] Test tool metrics aggregation (success rate, avg latency)
-  - [ ] Test `getMetricsSummary()` returns all expected fields
-  - [ ] Test `alertIfCostExceeds()` logs warning when exceeded
-  - [ ] Test `alertIfCostExceeds()` returns false when under threshold
-  - [ ] Test `persistMetrics()` writes to file
-  - [ ] Test `loadPersistedMetrics()` reads from file
-  - [ ] Test `logSummary()` calls log.info
-  - [ ] Test `reset()` clears all state
+- [x] Task 10: Create unit tests (All ACs)
+  - [x] Create `__tests__/sdk/metrics.test.ts`
+  - [x] Test `createMetricsTracker()` returns valid tracker
+  - [x] Test `recordQuery()` updates query list
+  - [x] Test `recordQuery()` with agentName updates agent metrics
+  - [x] Test tool metrics aggregation (success rate, avg latency)
+  - [x] Test `getMetricsSummary()` returns all expected fields
+  - [x] Test `alertIfCostExceeds()` logs warning when exceeded
+  - [x] Test `alertIfCostExceeds()` returns false when under threshold
+  - [x] Test `persistMetrics()` writes to file
+  - [x] Test `loadPersistedMetrics()` reads from file
+  - [x] Test `logSummary()` calls log.info
+  - [x] Test `reset()` clears all state
 
-- [ ] Task 11: Verification (All ACs)
-  - [ ] Run `bun run typecheck` - must pass
-  - [ ] Run `bun test` - all tests must pass
-  - [ ] Verify no `as` type casting used
-  - [ ] Verify no `!` non-null assertions used
-  - [ ] Verify all imports use `@/` path alias
+- [x] Task 11: Verification (All ACs)
+  - [x] Run `bun run typecheck` - must pass
+  - [x] Run `bun test` - all tests must pass
+  - [x] Verify no `as` type casting used
+  - [x] Verify no `!` non-null assertions used
+  - [x] Verify all imports use `@/` path alias
 
 ## Dev Notes
 
@@ -739,10 +739,33 @@ Before marking complete, verify:
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### Debug Log References
 
+- No debug issues encountered
+
 ### Completion Notes List
 
+- Created `src/sdk/metrics.ts` with comprehensive metrics tracking implementation
+- Implemented `createMetricsTracker()` factory function with full configuration support
+- Implemented `recordQuery()` to capture per-query metrics (duration, tokens, cost)
+- Implemented agent metrics tracking with invocation count, total cost, avg duration
+- Implemented tool metrics tracking with call count, success rate, avg latency
+- Implemented `getMetricsSummary()` returning sorted byAgent (cost desc) and byTool (calls desc)
+- Implemented `alertIfCostExceeds()` with log.warn() when threshold exceeded
+- Implemented `persistMetrics()` with atomic writes (write to .tmp, then rename)
+- Implemented `loadPersistedMetrics()` with Zod schema validation (no `as` casting)
+- Implemented `logSummary()` with formatted output via log.info()
+- Implemented `reset()` to clear all state for multi-session support
+- Created 33 comprehensive unit tests covering all ACs
+- All tests pass (668 total in suite)
+- TypeScript typecheck passes
+- No `as` type casting used (Zod validation instead)
+- No `!` non-null assertions used (nullish coalescing)
+- All imports use `@/` path alias
+
 ### File List
+
+- `src/sdk/metrics.ts` (created)
+- `__tests__/sdk/metrics.test.ts` (created)
