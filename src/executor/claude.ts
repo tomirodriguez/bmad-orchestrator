@@ -27,22 +27,41 @@ async function consumeStream(
 }
 
 /**
- * Creates a timeout promise that rejects after the specified duration
+ * Timeout controller that can be cancelled
+ */
+interface TimeoutController {
+	promise: Promise<never>;
+	cancel: () => void;
+}
+
+/**
+ * Creates a cancellable timeout promise that rejects after the specified duration
  *
  * @param ms - Timeout duration in milliseconds
  * @param onTimeout - Callback to execute when timeout occurs (e.g., to kill process)
- * @returns Promise that rejects with 'TIMEOUT' after the specified duration
+ * @returns Object with promise and cancel function
  */
 function createTimeoutPromise(
 	ms: number,
 	onTimeout: () => void,
-): Promise<never> {
-	return new Promise((_, reject) => {
-		setTimeout(() => {
+): TimeoutController {
+	let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+	const promise = new Promise<never>((_, reject) => {
+		timeoutId = setTimeout(() => {
 			onTimeout();
 			reject(new Error("TIMEOUT"));
 		}, ms);
 	});
+
+	const cancel = () => {
+		if (timeoutId !== null) {
+			clearTimeout(timeoutId);
+			timeoutId = null;
+		}
+	};
+
+	return { promise, cancel };
 }
 
 /**
@@ -130,6 +149,17 @@ export async function executeClaudeCode(
 	let timedOut = false;
 	let exitCode: number;
 
+	// Create cancellable timeout
+	const timeoutController = createTimeoutPromise(timeout, () => {
+		timedOut = true;
+		log.warn(`Claude Code timed out after ${timeout}ms, killing process...`);
+		try {
+			proc.kill("SIGTERM");
+		} catch {
+			// Process may have already exited
+		}
+	});
+
 	try {
 		// Race between process exit and timeout
 		// Start consuming streams immediately to prevent pipe buffer deadlock
@@ -137,20 +167,10 @@ export async function executeClaudeCode(
 		const stderrPromise = consumeStream(stderrStream);
 
 		// Wait for process to exit OR timeout
-		exitCode = await Promise.race([
-			proc.exited,
-			createTimeoutPromise(timeout, () => {
-				timedOut = true;
-				log.warn(
-					`Claude Code timed out after ${timeout}ms, killing process...`,
-				);
-				try {
-					proc.kill("SIGTERM");
-				} catch {
-					// Process may have already exited
-				}
-			}),
-		]);
+		exitCode = await Promise.race([proc.exited, timeoutController.promise]);
+
+		// Cancel timeout since process exited normally
+		timeoutController.cancel();
 
 		// Get stream contents (should be available now that process exited)
 		const [stdout, stderr] = await Promise.all([stdoutPromise, stderrPromise]);
