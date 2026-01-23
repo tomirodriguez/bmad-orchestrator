@@ -1,6 +1,6 @@
 # Story 6.2: Basic SDK Query with Streaming
 
-Status: review
+Status: done
 
 ## Story
 
