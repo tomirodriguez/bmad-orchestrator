@@ -1,6 +1,6 @@
 # Story 7.2: BMAD Agent Definitions
 
-Status: review
+Status: done
 
 ## Story
 
@@ -733,5 +733,25 @@ N/A - No issues encountered
 - `src/sdk/agents.ts` (NEW) - BMAD agent definitions module
 - `src/errors.ts` (MODIFIED) - Added INVALID_AGENT_NAME error code
 - `__tests__/sdk/agents.test.ts` (NEW) - Unit tests (37 tests)
-- `__tests__/sdk/agents.integration.test.ts` (NEW) - Integration tests (15 tests)
+- `__tests__/sdk/agents.integration.test.ts` (NEW) - Integration tests (17 tests)
+- `src/sdk/orchestrator.ts` (MODIFIED) - Added agent validation in executeWithAgent [Code Review Fix]
+- `_bmad-output/planning-artifacts/project-context.md` (MODIFIED) - Added INVALID_AGENT_NAME to error codes list [Code Review Fix]
+
+### Code Review Record
+
+**Reviewer:** Claude Opus 4.5 (claude-opus-4-5-20251101)
+**Date:** 2026-01-23
+
+**Issues Found:** 2 HIGH, 3 MEDIUM, 2 LOW
+
+**Issues Fixed:**
+1. [HIGH] AC#6 - `executeWithAgent` did not validate agentName - FIXED: Added validation using `isValidAgentName()` in orchestrator.ts
+2. [HIGH] project-context.md missing `INVALID_AGENT_NAME` error code - FIXED: Added to error codes list
+3. [MEDIUM] Missing test for orchestrator rejecting invalid agents - FIXED: Added 2 new integration tests
+4. [LOW] Missing TODO for future tool restriction enhancement - FIXED: Added TODO comment in orchestrator.ts
+
+**Issues Deferred (LOW priority):**
+- isValidAgentName uses cast for array comparison (acceptable pattern)
+- Tool definitions could be DRYer (not worth refactor now)
+- AgentModel type alignment with SDK types (future enhancement)
 
