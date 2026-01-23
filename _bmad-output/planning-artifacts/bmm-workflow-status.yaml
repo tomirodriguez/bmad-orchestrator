@@ -27,12 +27,12 @@ workflow_status:
   product-brief: "product-brief-bmad-orchestrator-2026-01-21.md"  # completed 2026-01-21
 
   # Phase 2: Planning
-  prd: "prd.md"  # completed 2026-01-21
+  prd: "prd.md"  # completed 2026-01-21, updated 2026-01-23 (v1.2 - Config File Migration)
   create-ux-design: skipped  # no UI needed
 
   # Phase 3: Solutioning
   create-architecture: "architecture.md"  # completed 2026-01-22
-  create-epics-and-stories: "epics.md"  # completed 2026-01-22
+  create-epics-and-stories: "epics.md"  # completed 2026-01-22, updated 2026-01-23 (Epic 9 added)
   test-design: optional
   implementation-readiness: required
 

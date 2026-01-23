@@ -2,101 +2,110 @@
  * BMAD Orchestrator CLI Entry Point
  */
 
-import { Command } from 'commander'
-import { log } from '@/logger'
-import { OrchestratorError } from '@/errors'
-import { runPipeline } from '@/pipeline/orchestrator'
-import packageJson from '../package.json'
+import path from "node:path";
+import { Command } from "commander";
+import { OrchestratorError } from "@/errors";
+import { log } from "@/logger";
+import { runPipeline } from "@/pipeline/orchestrator";
+import { initConfig } from "@/config/init";
+import { loadConfigFile, CONFIG_FILE_NAME } from "@/config/loader";
+import packageJson from "../package.json";
 
-interface RunOptions {
-  epic: string
-  verbose: boolean
-  stream: boolean
-  onError: 'abort' | 'retry' | 'skip'
-  resume: boolean
-  noCommit: boolean
-}
-
-/**
- * Validates that epic number is a positive integer
- */
-function validateEpicNumber(value: string): number {
-  const epicNumber = parseInt(value, 10)
-  if (Number.isNaN(epicNumber)) {
-    throw new OrchestratorError(
-      'INVALID_EPIC_NUMBER',
-      `Epic must be a number, got: "${value}"`
-    )
-  }
-  if (epicNumber < 1) {
-    throw new OrchestratorError(
-      'INVALID_EPIC_NUMBER',
-      `Epic must be a positive integer, got: ${epicNumber}`
-    )
-  }
-  return epicNumber
-}
-
-const program = new Command()
+const program = new Command();
 
 program
-  .name('bmad-orchestrator')
-  .description('Automated BMAD workflow pipeline orchestrator')
-  .version(packageJson.version)
+	.name("bmad-orchestrator")
+	.description("Automated BMAD workflow pipeline orchestrator")
+	.version(packageJson.version);
 
 program
-  .command('run')
-  .description('Run the orchestration pipeline for an epic')
-  .requiredOption('-e, --epic <number>', 'Epic number to process')
-  .option('-v, --verbose', 'Enable verbose debug output', false)
-  .option('-s, --stream', 'Stream Claude Code output in real-time', false)
-  .option(
-    '--on-error <mode>',
-    'Error handling mode (abort, retry, skip)',
-    (value: string) => {
-      if (value !== 'abort' && value !== 'retry' && value !== 'skip') {
-        throw new Error(
-          `Invalid on-error mode: "${value}". Valid modes: abort, retry, skip`
-        )
-      }
-      return value
-    },
-    'abort'
-  )
-  .option('-r, --resume', 'Auto-resume from previous progress without prompting', false)
-  .option('--no-commit', 'Disable auto-commit after story completion', false)
-  .action(async (options: RunOptions) => {
-    try {
-      const epicNumber = validateEpicNumber(options.epic)
+	.command("run")
+	.description(
+		`Run the orchestration pipeline. Options are read from ${CONFIG_FILE_NAME}. Run 'init' to create a config file.`,
+	)
+	.action(async () => {
+		try {
+			// Check if config file exists for logging purposes
+			const configPath = path.join(process.cwd(), CONFIG_FILE_NAME);
+			const configExists = await Bun.file(configPath).exists();
 
-      log.info(`BMAD Orchestrator starting for Epic ${epicNumber}`)
-      log.debug(
-        `Options: verbose=${options.verbose}, stream=${options.stream}, onError=${options.onError}`,
-        options.verbose
-      )
+			// Load config (returns defaults if no file)
+			// Note: verbose=false initially since we don't know config.verbose yet
+			const config = await loadConfigFile();
 
-      const result = await runPipeline(epicNumber, {
-        verbose: options.verbose,
-        streamOutput: options.stream,
-        onError: options.onError,
-        resume: options.resume,
-        noCommit: options.noCommit,
-      })
+			// Log config source (AC4, AC5)
+			if (configExists) {
+				log.info(`Using config from ${CONFIG_FILE_NAME}`);
+			} else {
+				log.info("Using default config");
+			}
 
-      if (!result.success) {
-        log.error(`Pipeline failed with ${result.errors.length} error(s)`)
-        process.exit(1)
-      }
+			// TUI mode branch (dynamic import to avoid loading React/Ink when not needed)
+			if (config.tui) {
+				const { runWithTUI } = await import("@/ui/index");
+				await runWithTUI(config);
+				return; // runWithTUI handles exit
+			}
 
-      log.info(`Pipeline completed successfully: ${result.storiesProcessed} stories`)
-      process.exit(0)
-    } catch (error) {
-      if (error instanceof OrchestratorError) {
-        log.error(`${error.code}: ${error.message}`)
-        process.exit(1)
-      }
-      throw error
-    }
-  })
+			// Classic mode (unchanged)
+			log.info("BMAD Orchestrator starting...");
+			log.debug(
+				`Config: verbose=${config.verbose}, onError=${config.onError}`,
+				config.verbose,
+			);
 
-program.parse()
+			// Map config values to runPipeline parameters (AC3)
+			const result = await runPipeline(config.epic, {
+				verbose: config.verbose,
+				onError: config.onError,
+				resume: config.resume,
+				noCommit: !config.autoCommit, // INVERTED: autoCommit=true means noCommit=false
+				fromStory: config.fromStory ?? undefined, // null → undefined
+				useSDK: config.useSDK,
+				timeout: config.timeout,
+			});
+
+			if (!result.success) {
+				log.error(`Pipeline failed with ${result.errors.length} error(s)`);
+				process.exit(1);
+			}
+
+			log.info(
+				`Pipeline completed successfully: ${result.storiesProcessed} stories`,
+			);
+			process.exit(0);
+		} catch (error) {
+			if (error instanceof OrchestratorError) {
+				log.error(`${error.code}: ${error.message}`);
+				process.exit(1);
+			}
+			throw error;
+		}
+	});
+
+program
+	.command("init")
+	.description("Create bmad-orchestrator.config.json with default values")
+	.option("-f, --force", "Overwrite existing file without prompting")
+	.action(async (options: { force?: boolean }) => {
+		try {
+			const result = await initConfig({ force: options.force });
+
+			if (result.skipped) {
+				log.info("Configuration file was not modified");
+			}
+
+			process.exit(0);
+		} catch (error) {
+			if (error instanceof OrchestratorError) {
+				log.error(`${error.code}: ${error.message}`);
+				process.exit(1);
+			}
+			// Wrap unexpected errors in OrchestratorError
+			const message = error instanceof Error ? error.message : String(error);
+			log.error(`FILE_WRITE_ERROR: ${message}`);
+			process.exit(1);
+		}
+	});
+
+program.parse();

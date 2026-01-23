@@ -759,3 +759,333 @@ Then create the directory structure and implement in this order:
 
 **Document Maintenance:** Update this architecture when major technical decisions are made during implementation.
 
+---
+
+## TUI Feature Architecture (Extension)
+
+_Added: 2026-01-23 | Feature: Terminal User Interface for progress visualization_
+
+### Feature Overview
+
+**Goal:** Add a visual terminal interface to track story/epic progress with interactive controls.
+
+**Scope:**
+- Visual dashboard showing current epic, stories, and status
+- Keyboard controls: Pause, Resume, Quit
+- Two display modes: Single Epic view, All Epics view
+- Optional: runs alongside classic output mode
+
+### TUI Technology Decision
+
+**Decision:** Ink (React for CLI)
+
+| Option | Pros | Cons | Decision |
+|--------|------|------|----------|
+| [Ink](https://github.com/vadimdemedes/ink) | React-based, TypeScript native, mature ecosystem, used by Yarn/Prisma/Gatsby | Requires React knowledge | ✅ Selected |
+| Blessed | Feature-rich, low-level control | Outdated, poor TS support, complex API | ❌ Rejected |
+| OpenTUI | Modern, React-like | Less mature, smaller ecosystem | ❌ Rejected |
+| Raw ANSI | No dependencies | Too low-level, maintenance burden | ❌ Rejected |
+
+**Rationale:**
+- Full TypeScript support with shipped type definitions
+- Compatible with Bun runtime
+- [@inkjs/ui](https://github.com/vadimdemedes/ink-ui) provides ready-made components (spinners, progress bars, select inputs)
+- Component model aligns with existing React ecosystem knowledge
+- Battle-tested by major projects (Yarn, Prisma, Gatsby, Shopify)
+
+**Dependencies to add:**
+```bash
+bun add ink ink-spinner react @inkjs/ui
+bun add -D @types/react
+```
+
+### TUI Project Structure
+
+**New directory:** `src/ui/`
+
+```
+src/ui/
+├── index.tsx                 # TUI entry point, Ink render()
+├── app.tsx                   # Root App component with layout
+├── components/
+│   ├── dashboard.tsx         # Main dashboard layout
+│   ├── epic-progress.tsx     # Epic progress display (single/all modes)
+│   ├── story-list.tsx        # Story list with status indicators
+│   ├── status-bar.tsx        # Bottom bar with controls hint
+│   ├── metrics-panel.tsx     # Cost/tokens/duration display
+│   └── output-panel.tsx      # Optional: agent response output
+├── hooks/
+│   ├── use-pipeline-state.ts # State management for pipeline
+│   └── use-keyboard.ts       # Keyboard shortcut handling
+├── types.ts                  # TUI-specific types
+└── theme.ts                  # Color/style configuration
+```
+
+### Pipeline Integration Architecture
+
+**Pattern:** Event-based communication via callbacks
+
+The TUI needs to observe pipeline state changes without modifying the core orchestrator logic.
+
+**New interface:** `PipelineEventEmitter`
+
+```typescript
+// src/pipeline/events.ts
+export type PipelineEvent =
+  | { type: 'pipeline:start'; epicNumber: number | null; totalStories: number }
+  | { type: 'story:start'; storyKey: string; phase: Phase }
+  | { type: 'story:phase-complete'; storyKey: string; phase: Phase; metrics?: PhaseMetrics }
+  | { type: 'story:complete'; storyKey: string }
+  | { type: 'story:error'; storyKey: string; error: string }
+  | { type: 'pipeline:complete'; result: PipelineResult }
+  | { type: 'pipeline:paused' }
+  | { type: 'pipeline:resumed' };
+
+export interface PipelineEventHandler {
+  onEvent: (event: PipelineEvent) => void;
+}
+```
+
+**Integration points in orchestrator:**
+
+```typescript
+// src/pipeline/orchestrator.ts - modifications needed
+export async function runPipeline(
+  epicNumber: number | null,
+  options: PipelineOptions & { eventHandler?: PipelineEventHandler }
+): Promise<PipelineResult> {
+  // Emit events at key points:
+  // - Before main loop: pipeline:start
+  // - Before each story: story:start
+  // - After each phase: story:phase-complete
+  // - After story complete: story:complete
+  // - On error: story:error
+  // - At end: pipeline:complete
+}
+```
+
+**Pause/Resume mechanism:**
+
+```typescript
+// src/pipeline/control.ts
+export interface PipelineController {
+  pause: () => void;
+  resume: () => void;
+  isPaused: () => boolean;
+}
+
+// Used in orchestrator main loop:
+while (controller.isPaused()) {
+  await sleep(100); // Wait while paused
+}
+```
+
+### Display Modes
+
+**Mode 1: Single Epic View**
+
+```
+┌─────────────────────────────────────────────────┐
+│  BMAD Orchestrator - Epic 2                     │
+├─────────────────────────────────────────────────┤
+│  Stories:                                       │
+│  ✓ 2-1 Setup authentication      done          │
+│  ✓ 2-2 Create login form         done          │
+│  ⟳ 2-3 Add session management    dev-story     │
+│  ○ 2-4 Implement logout          ready-for-dev │
+│  ○ 2-5 Add password reset        backlog       │
+├─────────────────────────────────────────────────┤
+│  Progress: 2/5 stories │ Phase: dev-story      │
+│  Cost: $0.0234 │ Duration: 12m 34s             │
+├─────────────────────────────────────────────────┤
+│  [P] Pause  [R] Resume  [Q] Quit               │
+└─────────────────────────────────────────────────┘
+```
+
+**Mode 2: All Epics View**
+
+```
+┌─────────────────────────────────────────────────┐
+│  BMAD Orchestrator - All Epics                  │
+├─────────────────────────────────────────────────┤
+│  Epic 1: Project Setup          [████████] 100% │
+│  Epic 2: Authentication         [████░░░░]  50% │
+│  Epic 3: Dashboard              [░░░░░░░░]   0% │
+│  Epic 4: API Integration        [░░░░░░░░]   0% │
+├─────────────────────────────────────────────────┤
+│  Current: Epic 2, Story 2-3 (dev-story)        │
+│  Total: 5/20 stories │ Cost: $0.1234           │
+├─────────────────────────────────────────────────┤
+│  [P] Pause  [R] Resume  [Q] Quit               │
+└─────────────────────────────────────────────────┘
+```
+
+### Story Status Visual Mapping
+
+| Status | Symbol | Color |
+|--------|--------|-------|
+| `backlog` | ○ | gray |
+| `ready-for-dev` | ○ | white |
+| `in-progress` / `creating` | ⟳ (spinner) | yellow |
+| `review` | ◐ | cyan |
+| `done` | ✓ | green |
+| `error` | ✗ | red |
+
+### Configuration
+
+**New config option:** `tui` in `bmad-orchestrator.config.json`
+
+```typescript
+// src/config/schema.ts - add to ConfigSchema
+tui: z.boolean().default(false).describe('Enable TUI mode'),
+```
+
+**Config file example:**
+```json
+{
+  "epic": 2,
+  "verbose": false,
+  "tui": true
+}
+```
+
+### CLI Entry Point Modification
+
+**Pattern:** Conditional rendering based on config
+
+```typescript
+// src/cli.ts - run command modification
+.action(async () => {
+  const config = await loadConfigFile();
+
+  if (config.tui) {
+    // Import dynamically to avoid loading Ink/React when not needed
+    const { runWithTUI } = await import('@/ui/index');
+    await runWithTUI(config);
+  } else {
+    // Existing classic mode
+    const result = await runPipeline(config.epic, options);
+    // ... existing output logic
+  }
+});
+```
+
+### Keyboard Controls Implementation
+
+| Key | Action | Implementation |
+|-----|--------|----------------|
+| `p` | Pause pipeline | `controller.pause()` |
+| `r` | Resume pipeline | `controller.resume()` |
+| `q` | Quit gracefully | `process.exit(0)` after cleanup |
+| `Ctrl+C` | Force quit | Existing signal handler |
+
+**Using Ink's useInput hook:**
+```typescript
+import { useInput } from 'ink';
+
+useInput((input, key) => {
+  if (input === 'p') controller.pause();
+  if (input === 'r') controller.resume();
+  if (input === 'q') gracefulExit();
+});
+```
+
+### Implementation Sequence
+
+**Recommended story order:**
+
+1. **TUI-1: Add Ink dependencies and base structure**
+   - Add ink, react, @inkjs/ui dependencies
+   - Create `src/ui/` directory structure
+   - Basic App component that renders "Hello TUI"
+
+2. **TUI-2: Implement PipelineEventEmitter**
+   - Create event types and interface
+   - Add event emission points to orchestrator
+   - Unit test event emission
+
+3. **TUI-3: Implement PipelineController (pause/resume)**
+   - Create controller interface
+   - Integrate pause check in orchestrator loop
+   - Wire up to TUI keyboard controls
+
+4. **TUI-4: Build dashboard components**
+   - Dashboard layout
+   - Story list with status indicators
+   - Epic progress bars
+   - Metrics panel
+
+5. **TUI-5: Implement display modes**
+   - Single epic view
+   - All epics view
+   - Mode switching based on config
+
+6. **TUI-6: Add config option and CLI integration**
+   - Add `tui` to config schema
+   - Conditional rendering in cli.ts
+   - Integration testing
+
+### Patterns & Conventions (TUI-specific)
+
+**File naming:** Same as project (kebab-case: `epic-progress.tsx`)
+
+**Component naming:** PascalCase (`EpicProgress`, `StoryList`)
+
+**Hooks naming:** camelCase with `use` prefix (`usePipelineState`)
+
+**State management:** React useState/useReducer (no external state library needed for this scope)
+
+**Styling:** Ink's built-in `<Box>`, `<Text>` with color props. Use `theme.ts` for consistent colors.
+
+### Boundaries & Constraints
+
+**TUI code should NOT:**
+- Modify pipeline logic directly
+- Access sprint-status.yaml directly (use events)
+- Have circular dependencies with pipeline/
+
+**TUI code CAN:**
+- Import types from `@/pipeline/types`
+- Import types from `@/sprint/types`
+- Use shared logger for debug output
+
+### Testing Strategy
+
+**Unit tests:**
+- Component rendering with Ink's `render()` test utility
+- Event handling logic
+- State transitions
+
+**Integration tests:**
+- Full TUI render with mock event stream
+- Keyboard input simulation
+
+**Manual testing:**
+- Visual verification of layouts
+- Pause/resume behavior
+- Graceful exit handling
+
+### TUI Architecture Validation
+
+**✅ Technology fit:**
+- Ink is TypeScript-native and Bun-compatible
+- React model fits component-based UI
+
+**✅ Integration approach:**
+- Event-based decoupling keeps orchestrator clean
+- Pause/resume is non-invasive to main loop
+
+**✅ Scope appropriate:**
+- 6 stories is reasonable for feature
+- No over-engineering (no state management library, no complex routing)
+
+**✅ Backward compatible:**
+- Classic mode unchanged when `tui: false`
+- Dynamic import avoids loading React when not needed
+
+---
+
+**TUI Feature Status:** READY FOR STORIES ✅
+
+**Next Step:** Create epic and stories for TUI implementation using BMAD workflow
+

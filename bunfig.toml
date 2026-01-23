@@ -1,0 +1,10 @@
+# Bun configuration
+# https://bun.sh/docs/runtime/bunfig
+
+[test]
+# Timeout per test in milliseconds (30 seconds)
+# Prevents tests from hanging indefinitely
+timeout = 30000
+
+# Fail fast on first error (optional, uncomment if desired)
+# bail = true

@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from "zod";
 
 /**
  * Valid status values for stories in sprint-status.yaml
@@ -11,14 +11,14 @@ import { z } from 'zod'
  *   in-progress -> done (direct, via orchestrator after all phases)
  */
 export const StoryStatusValueSchema = z.enum([
-  'backlog',
-  'ready-for-dev',
-  'in-progress',
-  'review',
-  'done',
-])
+	"backlog",
+	"ready-for-dev",
+	"in-progress",
+	"review",
+	"done",
+]);
 
-export type StoryStatusValue = z.infer<typeof StoryStatusValueSchema>
+export type StoryStatusValue = z.infer<typeof StoryStatusValueSchema>;
 
 /**
  * Development status is a flexible record mapping:
@@ -29,7 +29,7 @@ export type StoryStatusValue = z.infer<typeof StoryStatusValueSchema>
  * All values are stored as strings to allow the flexible status values
  * per entity type (epic, story, retrospective).
  */
-export const DevelopmentStatusSchema = z.record(z.string(), z.string())
+export const DevelopmentStatusSchema = z.record(z.string(), z.string());
 
 /**
  * Schema for sprint-status.yaml file structure
@@ -46,22 +46,22 @@ export const DevelopmentStatusSchema = z.record(z.string(), z.string())
  * ```
  */
 export const SprintStatusSchema = z.object({
-  generated: z.string(),
-  project: z.string(),
-  tracking_system: z.string(),
-  story_location: z.string(),
-  development_status: DevelopmentStatusSchema,
-})
+	generated: z.string(),
+	project: z.string(),
+	tracking_system: z.string(),
+	story_location: z.string(),
+	development_status: DevelopmentStatusSchema,
+});
 
 /**
  * TypeScript type inferred from SprintStatusSchema
  */
-export type SprintStatus = z.infer<typeof SprintStatusSchema>
+export type SprintStatus = z.infer<typeof SprintStatusSchema>;
 
 /**
  * TypeScript type for development_status record
  */
-export type DevelopmentStatus = z.infer<typeof DevelopmentStatusSchema>
+export type DevelopmentStatus = z.infer<typeof DevelopmentStatusSchema>;
 
 /**
  * Regex pattern for parsing story keys in format: {epicNum}-{storyNum}-{title}
@@ -79,32 +79,32 @@ export type DevelopmentStatus = z.infer<typeof DevelopmentStatusSchema>
  * - "epic-1" (epic entry)
  * - "epic-1-retrospective" (retrospective entry)
  */
-export const STORY_KEY_PATTERN = /^(\d+)-(\d+)-(.+)$/
+export const STORY_KEY_PATTERN = /^(\d+)-(\d+)-(.+)$/;
 
 /**
  * Represents a parsed story from sprint-status.yaml
  */
 export interface Story {
-  /** Full key from sprint-status.yaml, e.g., "2-3-story-selector" */
-  key: string
-  /** Epic number extracted from key */
-  epicNumber: number
-  /** Story number within epic */
-  storyNumber: number
-  /** Story title in kebab-case */
-  title: string
-  /** Current status value */
-  status: string
+	/** Full key from sprint-status.yaml, e.g., "2-3-story-selector" */
+	key: string;
+	/** Epic number extracted from key */
+	epicNumber: number;
+	/** Story number within epic */
+	storyNumber: number;
+	/** Story title in kebab-case */
+	title: string;
+	/** Current status value */
+	status: string;
 }
 
 /**
  * Parsed components from a story key
  */
 export interface ParsedStoryKey {
-  /** Epic number extracted from key */
-  epicNumber: number
-  /** Story number within epic */
-  storyNumber: number
-  /** Story title in kebab-case */
-  title: string
+	/** Epic number extracted from key */
+	epicNumber: number;
+	/** Story number within epic */
+	storyNumber: number;
+	/** Story title in kebab-case */
+	title: string;
 }
