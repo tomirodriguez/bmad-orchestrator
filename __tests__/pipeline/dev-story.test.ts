@@ -38,7 +38,7 @@ describe("pipeline/dev-story", () => {
 
 			// dev-story workflow includes story file path for explicit targeting
 			expect(mockExecute).toHaveBeenCalledWith(
-				"/bmad:bmm:workflows:dev-story _bmad-output/implementation-artifacts/2-3-story-selector.md",
+				"/bmad:bmm:workflows:dev-story _bmad-output/implementation-artifacts/2-3-story-selector.md - Never commit when done",
 				expect.any(Object),
 			);
 
@@ -59,7 +59,7 @@ describe("pipeline/dev-story", () => {
 			});
 
 			expect(mockExecute).toHaveBeenCalledWith(
-				"/bmad:bmm:workflows:dev-story /custom/path/story.md",
+				"/bmad:bmm:workflows:dev-story /custom/path/story.md - Never commit when done",
 				expect.any(Object),
 			);
 

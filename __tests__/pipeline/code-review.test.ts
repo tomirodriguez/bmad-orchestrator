@@ -45,7 +45,7 @@ describe("pipeline/code-review", () => {
 			);
 			// Verify auto-fix instruction is included
 			expect(mockExecute).toHaveBeenCalledWith(
-				expect.stringContaining("choose option 1 to fix them automatically"),
+				expect.stringContaining("Fix without asking"),
 				expect.any(Object),
 			);
 
@@ -67,7 +67,7 @@ describe("pipeline/code-review", () => {
 
 			expect(mockExecute).toHaveBeenCalledWith(
 				expect.stringContaining(
-					"/bmad:bmm:workflows:code-review /custom/path/story.md",
+					"/bmad:bmm:workflows:code-review /custom/path/story.md - Fix without asking",
 				),
 				expect.any(Object),
 			);
