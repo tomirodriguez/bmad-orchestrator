@@ -187,6 +187,7 @@ describe("Type exports", () => {
 			autoCommit: false,
 			resume: true,
 			useSDK: false,
+			timeout: 60000,
 		};
 		expect(config.epic).toBe(1);
 	});

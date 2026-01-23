@@ -4,13 +4,6 @@
  * Wraps the existing executeClaudeCode function to implement
  * the unified Executor interface.
  *
- * @deprecated CLI mode is deprecated and will be removed in v2.0.0.
- * Use SDK executor (BMAD_USE_SDK=true) instead for enhanced features:
- * - Real-time streaming
- * - Cost tracking
- * - Session IDs
- * - Detailed error context
- *
  * @see src/executor/sdk-executor.ts for the replacement
  * @module
  */
@@ -35,9 +28,6 @@ export interface CliExecutorConfig {
 
 /**
  * Create a CLI executor that wraps executeClaudeCode
- *
- * @deprecated CLI mode is deprecated and will be removed in v2.0.0.
- * Use createSdkExecutor() or set BMAD_USE_SDK=true instead.
  *
  * @param config - CLI executor configuration
  * @returns Executor instance for CLI mode

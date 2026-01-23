@@ -55,6 +55,7 @@ program
 				noCommit: !config.autoCommit, // INVERTED: autoCommit=true means noCommit=false
 				fromStory: config.fromStory ?? undefined, // null → undefined
 				useSDK: config.useSDK,
+				timeout: config.timeout,
 			});
 
 			if (!result.success) {

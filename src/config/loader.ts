@@ -147,7 +147,7 @@ export async function loadConfigFile(
 	const config = parseConfigFile(rawConfig);
 
 	log.debug(
-		`Config: epic=${config.epic}, fromStory=${config.fromStory}, verbose=${config.verbose}, onError=${config.onError}, autoCommit=${config.autoCommit}, resume=${config.resume}`,
+		`Config: epic=${config.epic}, fromStory=${config.fromStory}, verbose=${config.verbose}, onError=${config.onError}, autoCommit=${config.autoCommit}, resume=${config.resume}, timeout=${config.timeout}ms`,
 		verbose,
 	);
 

@@ -5,10 +5,9 @@
  * and implements the unified Executor interface.
  */
 
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { beforeEach, describe, expect, mock, test } from "bun:test";
 import type { OrchestratorResult } from "@/sdk/orchestrator";
 import type { ExecutionMetrics, SDKMessage } from "@/sdk/types";
-import type { ExecutorMessage } from "@/executor/executor-interface";
 
 // Create mock metrics
 const mockMetrics: ExecutionMetrics = {

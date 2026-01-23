@@ -143,7 +143,7 @@ describe("executor-interface", () => {
 			const mockExecutor: Executor = {
 				async *execute(
 					prompt: string,
-					options?: ExecutorOptions,
+					_options?: ExecutorOptions,
 				): AsyncGenerator<ExecutorMessage, ExecutorResult> {
 					yield { type: "text", content: `Received: ${prompt}` };
 

@@ -5,11 +5,9 @@
  * and implements the unified Executor interface.
  */
 
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { beforeEach, describe, expect, mock, test } from "bun:test";
 import type {
-	Executor,
 	ExecutorMessage,
-	ExecutorResult,
 } from "@/executor/executor-interface";
 import type { ClaudeExecuteResult } from "@/executor/types";
 

@@ -24,7 +24,7 @@ export async function executeDevStory(
 	storyKey: string,
 	options: PhaseOptions = {},
 ): Promise<PhaseResult> {
-	const { verbose = false, cwd, storyFilePath, forceSDKMode, useSDK } = options;
+	const { verbose = false, cwd, storyFilePath, forceSDKMode, useSDK, timeout } = options;
 	const phase = "dev-story" as const;
 
 	log.info(`Story ${storyKey}: Starting ${phase} phase`);
@@ -51,6 +51,7 @@ export async function executeDevStory(
 		const generator = executor.execute(prompt, {
 			cwd,
 			verbose,
+			timeout,
 			previousSessionId: options.previousSessionId,
 		});
 		let iterResult = await generator.next();

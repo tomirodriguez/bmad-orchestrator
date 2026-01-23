@@ -43,7 +43,7 @@ describe("CLI", () => {
 
 		beforeEach(async () => {
 			// Create a temp directory for each test
-			testDir = path.join(import.meta.dir, ".tmp-cli-test-" + Date.now());
+			testDir = path.join(import.meta.dir, `.tmp-cli-test-${Date.now()}`);
 			await Bun.write(path.join(testDir, ".keep"), "");
 		});
 
