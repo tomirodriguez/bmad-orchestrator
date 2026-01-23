@@ -1,6 +1,6 @@
 # Story 6.3: BMAD Skills Compatibility Validation
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -769,4 +769,4 @@ Claude Opus 4.5 (claude-opus-4-5-20251101)
 ### File List
 
 - src/sdk/skills.ts (NEW) - BMAD skills configuration and execution module
-- __tests__/sdk/skills.test.ts (NEW) - Unit and integration tests for skills module
+- __tests__/sdk/skills.test.ts (MODIFIED) - Unit and integration tests for skills module, added validateSkillCompatibility tests, removed type casting, improved error assertions

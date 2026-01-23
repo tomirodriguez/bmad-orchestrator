@@ -330,7 +330,7 @@ describe('executeSkill', () => {
       const lastCallIndex = mockExecuteQuery.mock.calls.length - 1
       const callArgs = mockExecuteQuery.mock.calls[lastCallIndex]
       if (callArgs) {
-        const options = callArgs[1] as Partial<import('@/sdk/types').SDKQueryOptions>
+        const options = callArgs[1]
         expect(options?.maxTurns).toBe(3)
         expect(options?.allowedTools).toContain('Skill')
         expect(options?.allowedTools).toContain('Read')
@@ -354,7 +354,7 @@ describe('executeSkill', () => {
 
       try {
         await executeSkill('/bmad:bmm:workflows:research', 'args')
-        expect(true).toBe(false) // Should not reach
+        throw new Error('Expected executeSkill to throw')
       } catch (error) {
         expect(error).toBeInstanceOf(OrchestratorError)
         if (error instanceof OrchestratorError) {
@@ -473,6 +473,56 @@ describe('Integration: options flow (AC #1, #2, #3)', () => {
       // Custom options
       expect(options.verbose).toBe(true)
       expect(options.maxTurns).toBe(10)
+    }
+  })
+})
+
+// Import validateSkillCompatibility for testing
+const { validateSkillCompatibility } = skillsModule
+
+describe('validateSkillCompatibility', () => {
+  beforeEach(() => {
+    mockExecuteQuery.mockClear()
+    mockExecuteQuery.mockImplementation(() =>
+      createMockQueryGenerator(createWorkflowSkillMessages())()
+    )
+  })
+
+  test('returns true when skill executes successfully', async () => {
+    const result = await validateSkillCompatibility('/bmad:bmm:workflows:research')
+
+    expect(result).toBe(true)
+  })
+
+  test('returns false when skill execution fails', async () => {
+    mockExecuteQuery.mockImplementation(() => {
+      throw new Error('SDK failed')
+    })
+
+    const result = await validateSkillCompatibility('/bmad:bmm:workflows:research')
+
+    expect(result).toBe(false)
+  })
+
+  test('passes maxTurns: 1 to limit execution', async () => {
+    await validateSkillCompatibility('/bmad:bmm:workflows:research')
+
+    const callArgs = mockExecuteQuery.mock.calls[0]
+    if (callArgs) {
+      const options = callArgs[1]
+      expect(options.maxTurns).toBe(1)
+    }
+  })
+
+  test('merges custom options with defaults', async () => {
+    await validateSkillCompatibility('/bmad:bmm:workflows:research', { verbose: true })
+
+    const callArgs = mockExecuteQuery.mock.calls[0]
+    if (callArgs) {
+      const options = callArgs[1]
+      expect(options.verbose).toBe(true)
+      expect(options.maxTurns).toBe(1)
+      expect(options.allowedTools).toContain('Skill')
     }
   })
 })
