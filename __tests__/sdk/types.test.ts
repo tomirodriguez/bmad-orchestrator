@@ -4,12 +4,15 @@ import {
   isResultMessage,
   isSystemMessage,
   isUserMessage,
+  isPartialMessage,
+  isStatusMessage,
   type SDKMessage,
   type ExecutionMetrics,
   type SDKQueryOptions,
   type BmadSDKConfig,
   type ToolCallMetric,
   type SDKContentBlock,
+  type SDKPermissionMode,
 } from '@/sdk/types'
 
 describe('SDK Types', () => {
@@ -32,6 +35,8 @@ describe('SDK Types', () => {
         is_error: false,
         total_cost_usd: 0.01,
         usage: { input_tokens: 100, output_tokens: 50 },
+        num_turns: 1,
+        duration_ms: 1000,
       }
       expect(isResultMessage(message)).toBe(true)
       expect(isAssistantMessage(message)).toBe(false)
@@ -39,11 +44,15 @@ describe('SDK Types', () => {
       expect(isUserMessage(message)).toBe(false)
     })
 
-    test('isSystemMessage returns true for system messages', () => {
+    test('isSystemMessage returns true for system init messages', () => {
       const message: SDKMessage = {
         type: 'system',
         subtype: 'init',
         session_id: 'test-session-123',
+        cwd: '/test/dir',
+        model: 'claude-sonnet-4-5',
+        permissionMode: 'default',
+        tools: ['Read', 'Edit'],
       }
       expect(isSystemMessage(message)).toBe(true)
       expect(isAssistantMessage(message)).toBe(false)
@@ -63,6 +72,35 @@ describe('SDK Types', () => {
       expect(isAssistantMessage(message)).toBe(false)
       expect(isResultMessage(message)).toBe(false)
       expect(isSystemMessage(message)).toBe(false)
+    })
+
+    test('isPartialMessage returns true for stream events', () => {
+      const message: SDKMessage = {
+        type: 'stream_event',
+        event: { type: 'content_block_delta' },
+      }
+      expect(isPartialMessage(message)).toBe(true)
+      expect(isAssistantMessage(message)).toBe(false)
+    })
+
+    test('isStatusMessage returns true for status messages', () => {
+      const message: SDKMessage = {
+        type: 'system',
+        subtype: 'status',
+        status: 'compacting',
+      }
+      expect(isStatusMessage(message)).toBe(true)
+      expect(isSystemMessage(message)).toBe(false) // init vs status
+    })
+
+    test('isSystemMessage returns false for status messages', () => {
+      const message: SDKMessage = {
+        type: 'system',
+        subtype: 'status',
+        status: null,
+      }
+      expect(isSystemMessage(message)).toBe(false)
+      expect(isStatusMessage(message)).toBe(true)
     })
   })
 
@@ -121,16 +159,25 @@ describe('SDK Types', () => {
         settingSources: ['user', 'project'],
         systemPrompt: 'Custom system prompt',
         verbose: true,
+        maxBudgetUsd: 1.0,
       }
       expect(options.prompt).toBe('Test prompt')
       expect(options.allowedTools).toContain('Read')
       expect(options.permissionMode).toBe('acceptEdits')
       expect(options.maxTurns).toBe(10)
       expect(options.verbose).toBe(true)
+      expect(options.maxBudgetUsd).toBe(1.0)
     })
 
     test('permissionMode accepts all valid values', () => {
-      const modes = ['acceptEdits', 'bypassPermissions', 'default', 'plan'] as const
+      const modes: SDKPermissionMode[] = [
+        'acceptEdits',
+        'bypassPermissions',
+        'default',
+        'plan',
+        'delegate',
+        'dontAsk',
+      ]
       for (const mode of modes) {
         const options: SDKQueryOptions = {
           prompt: 'Test',
@@ -202,10 +249,58 @@ describe('SDK Types', () => {
         type: 'tool_use',
         name: 'Read',
         input: { file_path: '/test/file.ts' },
+        id: 'tool-use-123',
       }
       expect(block.type).toBe('tool_use')
       expect(block.name).toBe('Read')
       expect(block.input).toEqual({ file_path: '/test/file.ts' })
+      expect(block.id).toBe('tool-use-123')
+    })
+  })
+
+  describe('SDKResultMessage subtypes', () => {
+    test('success subtype', () => {
+      const message: SDKMessage = {
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        total_cost_usd: 0.05,
+        usage: { input_tokens: 100, output_tokens: 50 },
+        num_turns: 2,
+        duration_ms: 5000,
+        result: 'Task completed',
+      }
+      expect(isResultMessage(message)).toBe(true)
+      if (isResultMessage(message)) {
+        expect(message.subtype).toBe('success')
+        expect(message.result).toBe('Task completed')
+      }
+    })
+
+    test('error subtypes', () => {
+      const errorSubtypes = [
+        'error_during_execution',
+        'error_max_turns',
+        'error_max_budget_usd',
+        'error_max_structured_output_retries',
+      ] as const
+
+      for (const subtype of errorSubtypes) {
+        const message: SDKMessage = {
+          type: 'result',
+          subtype,
+          is_error: true,
+          total_cost_usd: 0.05,
+          usage: { input_tokens: 100, output_tokens: 50 },
+          num_turns: 1,
+          duration_ms: 1000,
+          errors: ['Error occurred'],
+        }
+        expect(isResultMessage(message)).toBe(true)
+        if (isResultMessage(message)) {
+          expect(message.is_error).toBe(true)
+        }
+      }
     })
   })
 })
