@@ -81,7 +81,7 @@ development_status:
   6-1-sdk-setup-dependencies: done
   6-2-basic-sdk-query-with-streaming: done
   6-3-bmad-skills-compatibility-validation: done
-  6-4-basic-observability-hooks: in-progress
+  6-4-basic-observability-hooks: review
   epic-6-retrospective: optional
 
   # Epic 7: Core Orchestrator Functions & Agent Definitions

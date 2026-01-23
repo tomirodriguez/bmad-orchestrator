@@ -1,6 +1,6 @@
 # Story 6.4: Basic Observability Hooks
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -30,65 +30,65 @@ So that **I have visibility into what the SDK is doing**.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Create hooks module structure (AC: #1, #2)
-  - [ ] Create `src/sdk/hooks.ts` file
-  - [ ] Define `ObservabilityHooks` interface for hook configuration
-  - [ ] Define `HookContext` interface for hook callback context
-  - [ ] Create `createObservabilityHooks(options?: HookOptions)` function signature
-  - [ ] Return object with `preToolUse`, `postToolUse`, `postToolUseFailure` handlers
+- [x] Task 1: Create hooks module structure (AC: #1, #2)
+  - [x] Create `src/sdk/hooks.ts` file
+  - [x] Define `ObservabilityHooks` interface for hook configuration
+  - [x] Define `HookContext` interface for hook callback context
+  - [x] Create `createObservabilityHooks(options?: HookOptions)` function signature
+  - [x] Return object with `preToolUse`, `postToolUse`, `postToolUseFailure` handlers
 
-- [ ] Task 2: Implement PreToolUse hook (AC: #3, #7)
-  - [ ] Create `preToolUse` handler function
-  - [ ] Accept tool name and input from hook context
-  - [ ] Log tool name with `log.debug()` before execution
-  - [ ] Record tool call start timestamp in internal state
-  - [ ] Return void (or control object if SDK requires)
+- [x] Task 2: Implement PreToolUse hook (AC: #3, #7)
+  - [x] Create `preToolUse` handler function
+  - [x] Accept tool name and input from hook context
+  - [x] Log tool name with `log.debug()` before execution
+  - [x] Record tool call start timestamp in internal state
+  - [x] Return void (or control object if SDK requires)
 
-- [ ] Task 3: Implement PostToolUse hook (AC: #4, #6, #7)
-  - [ ] Create `postToolUse` handler function
-  - [ ] Accept tool name, input, and result from hook context
-  - [ ] Log tool name with `log.debug()` on completion
-  - [ ] Calculate latency from start timestamp
-  - [ ] Add successful tool call to `toolCalls` array in ExecutionMetrics
-  - [ ] Include: tool name, input, result, success: true, latencyMs, timestamp
+- [x] Task 3: Implement PostToolUse hook (AC: #4, #6, #7)
+  - [x] Create `postToolUse` handler function
+  - [x] Accept tool name, input, and result from hook context
+  - [x] Log tool name with `log.debug()` on completion
+  - [x] Calculate latency from start timestamp
+  - [x] Add successful tool call to `toolCalls` array in ExecutionMetrics
+  - [x] Include: tool name, input, result, success: true, latencyMs, timestamp
 
-- [ ] Task 4: Implement PostToolUseFailure hook (AC: #5, #6, #7)
-  - [ ] Create `postToolUseFailure` handler function
-  - [ ] Accept tool name, input, and error from hook context
-  - [ ] Log tool name and error message with `log.error()`
-  - [ ] Add failed tool call to `toolCalls` array with success: false
-  - [ ] Add error message to `errors` array in ExecutionMetrics
+- [x] Task 4: Implement PostToolUseFailure hook (AC: #5, #6, #7)
+  - [x] Create `postToolUseFailure` handler function
+  - [x] Accept tool name, input, and error from hook context
+  - [x] Log tool name and error message with `log.error()`
+  - [x] Add failed tool call to `toolCalls` array with success: false
+  - [x] Add error message to `errors` array in ExecutionMetrics
 
-- [ ] Task 5: Create metrics collector (AC: #6, #8)
-  - [ ] Create `ObservabilityMetricsCollector` class or factory
-  - [ ] Initialize with empty ExecutionMetrics structure
-  - [ ] Provide `getMetrics()` method to retrieve current metrics
-  - [ ] Track: toolCalls array, errors array, per-call timestamps
-  - [ ] Handle concurrent tool calls correctly (use Map for pending calls)
+- [x] Task 5: Create metrics collector (AC: #6, #8)
+  - [x] Create `ObservabilityMetricsCollector` class or factory
+  - [x] Initialize with empty ExecutionMetrics structure
+  - [x] Provide `getMetrics()` method to retrieve current metrics
+  - [x] Track: toolCalls array, errors array, per-call timestamps
+  - [x] Handle concurrent tool calls correctly (use Map for pending calls)
 
-- [ ] Task 6: Add HookOptions configuration (AC: #7)
-  - [ ] Define `HookOptions` interface with verbose flag
-  - [ ] Accept metrics collector reference in options
-  - [ ] Allow custom handlers to be passed in options
-  - [ ] Export default hook options constant
+- [x] Task 6: Add HookOptions configuration (AC: #7)
+  - [x] Define `HookOptions` interface with verbose flag
+  - [x] Accept metrics collector reference in options
+  - [x] Allow custom handlers to be passed in options
+  - [x] Export default hook options constant
 
-- [ ] Task 7: Create unit tests for hooks (All ACs)
-  - [ ] Create `__tests__/sdk/hooks.test.ts`
-  - [ ] Test `createObservabilityHooks()` returns correct structure
-  - [ ] Test PreToolUse hook logs tool name
-  - [ ] Test PostToolUse hook captures result and calculates latency
-  - [ ] Test PostToolUseFailure hook captures error
-  - [ ] Test metrics collector accumulates tool calls
-  - [ ] Test errors array captures failure messages
-  - [ ] Test timestamps are recorded correctly
+- [x] Task 7: Create unit tests for hooks (All ACs)
+  - [x] Create `__tests__/sdk/hooks.test.ts`
+  - [x] Test `createObservabilityHooks()` returns correct structure
+  - [x] Test PreToolUse hook logs tool name
+  - [x] Test PostToolUse hook captures result and calculates latency
+  - [x] Test PostToolUseFailure hook captures error
+  - [x] Test metrics collector accumulates tool calls
+  - [x] Test errors array captures failure messages
+  - [x] Test timestamps are recorded correctly
 
-- [ ] Task 8: Verification (All ACs)
-  - [ ] Run `bun run typecheck` - must pass
-  - [ ] Run `bun test` - all tests must pass
-  - [ ] Verify no `as` type casting used (except documented SDK boundary)
-  - [ ] Verify no `!` non-null assertions used
-  - [ ] Verify all imports use `@/` path alias
-  - [ ] Review log.debug() calls for hook activity
+- [x] Task 8: Verification (All ACs)
+  - [x] Run `bun run typecheck` - must pass
+  - [x] Run `bun test` - all tests must pass
+  - [x] Verify no `as` type casting used (except documented SDK boundary)
+  - [x] Verify no `!` non-null assertions used
+  - [x] Verify all imports use `@/` path alias
+  - [x] Review log.debug() calls for hook activity
 
 ## Dev Notes
 
@@ -697,11 +697,40 @@ This story implements:
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### Debug Log References
 
+- Ran `bun test __tests__/sdk/hooks.test.ts` - 33 tests passed
+- Ran `bun run typecheck` - no errors
+- Ran `bun test` - all 540 tests passed (no regressions)
+- Verified no `as` type casting in src/sdk/hooks.ts
+- Verified no `!` non-null assertions in src/sdk/hooks.ts
+- Verified all imports use `@/` path alias
+
 ### Completion Notes List
 
+- Created `src/sdk/hooks.ts` with observability hooks for SDK tool tracking
+- Implemented `ObservabilityMetricsCollector` class to collect tool call metrics
+- Implemented `createObservabilityHooks()` function returning PreToolUse, PostToolUse, PostToolUseFailure handlers
+- All hooks properly log using `log.debug()` with verbose flag and `log.error()` for failures
+- Metrics collector handles concurrent tool calls using Map for pending calls
+- Returns copy of metrics in `getMetrics()` to prevent mutation
+- Includes `reset()` method for clearing metrics between sessions
+- Created comprehensive test suite with 33 tests covering all acceptance criteria
+- No type casting (`as`) or non-null assertions (`!`) used
+- All imports use `@/` path alias
+
 ### File List
+
+- `src/sdk/hooks.ts` (created) - Observability hooks module with metrics collector
+- `__tests__/sdk/hooks.test.ts` (created) - 33 unit tests for hooks module
+
+### Change Log
+
+- 2026-01-22: Implemented Story 6.4 - Basic Observability Hooks
+  - Created hooks module with PreToolUse, PostToolUse, PostToolUseFailure handlers
+  - Implemented ObservabilityMetricsCollector for tracking tool calls and errors
+  - Added 33 comprehensive unit tests
+  - All tests pass (540 total), typecheck passes
 
