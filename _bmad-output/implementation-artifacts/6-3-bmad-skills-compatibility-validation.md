@@ -1,6 +1,6 @@
 # Story 6.3: BMAD Skills Compatibility Validation
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -28,62 +28,62 @@ So that **I know existing workflows will function after migration**.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Create skills configuration module (AC: #1, #2, #3)
-  - [ ] Create `src/sdk/skills.ts` file
-  - [ ] Define `BmadSkillsConfig` interface for skills options
-  - [ ] Create `getSkillsOptions()` function that returns SDK options for BMAD skills
-  - [ ] Ensure `settingSources: ['project']` is included
-  - [ ] Ensure `cwd: process.cwd()` is included
-  - [ ] Ensure `'Skill'` is in `allowedTools` array
-  - [ ] Export `BMAD_SKILLS_OPTIONS` constant with default configuration
+- [x] Task 1: Create skills configuration module (AC: #1, #2, #3)
+  - [x] Create `src/sdk/skills.ts` file
+  - [x] Define `BmadSkillsConfig` interface for skills options
+  - [x] Create `getSkillsOptions()` function that returns SDK options for BMAD skills
+  - [x] Ensure `settingSources: ['project']` is included
+  - [x] Ensure `cwd: process.cwd()` is included
+  - [x] Ensure `'Skill'` is in `allowedTools` array
+  - [x] Export `BMAD_SKILLS_OPTIONS` constant with default configuration
 
-- [ ] Task 2: Create skill execution function (AC: #4, #5, #6)
-  - [ ] Create `executeSkill(skillPath: string, options?: Partial<SDKQueryOptions>)` function
-  - [ ] Build prompt that invokes the skill using `/skillPath` format
-  - [ ] Use `executeQuery()` from `@/sdk/query` for execution
-  - [ ] Capture all streaming messages during skill execution
-  - [ ] Log skill invocation start with `log.info()`
-  - [ ] Log skill completion with `log.info()` on success
+- [x] Task 2: Create skill execution function (AC: #4, #5, #6)
+  - [x] Create `executeSkill(skillPath: string, options?: Partial<SDKQueryOptions>)` function
+  - [x] Build prompt that invokes the skill using `/skillPath` format
+  - [x] Use `executeQuery()` from `@/sdk/query` for execution
+  - [x] Capture all streaming messages during skill execution
+  - [x] Log skill invocation start with `log.info()`
+  - [x] Log skill completion with `log.info()` on success
 
-- [ ] Task 3: Add skill output detection (AC: #5)
-  - [ ] Create `isSkillMessage()` type guard to identify Skill tool use
-  - [ ] Add `SDKSkillToolUse` interface for skill tool call messages
-  - [ ] Detect `tool_use` content blocks with `name: 'Skill'`
-  - [ ] Extract skill invocation details from tool input
+- [x] Task 3: Add skill output detection (AC: #5)
+  - [x] Create `isSkillMessage()` type guard to identify Skill tool use
+  - [x] Add `SDKSkillToolUse` interface for skill tool call messages
+  - [x] Detect `tool_use` content blocks with `name: 'Skill'`
+  - [x] Extract skill invocation details from tool input
 
-- [ ] Task 4: Implement skill result parsing (AC: #5)
-  - [ ] Capture skill output from assistant messages following tool use
-  - [ ] Create `SkillExecutionResult` interface for structured results
-  - [ ] Include: skillPath, success, output, metrics, messages
-  - [ ] Add error handling for failed skill invocations
+- [x] Task 4: Implement skill result parsing (AC: #5)
+  - [x] Capture skill output from assistant messages following tool use
+  - [x] Create `SkillExecutionResult` interface for structured results
+  - [x] Include: skillPath, success, output, metrics, messages
+  - [x] Add error handling for failed skill invocations
 
-- [ ] Task 5: Add workflow skill validation test (AC: #7)
-  - [ ] Create `__tests__/sdk/skills.test.ts`
-  - [ ] Create mock that simulates a workflow skill response
-  - [ ] Test `executeSkill('/bmad:bmm:workflows:research')` mock execution
-  - [ ] Verify settingSources, cwd, and allowedTools are correct
-  - [ ] Verify streaming messages are captured
-  - [ ] Verify skill output is extracted
+- [x] Task 5: Add workflow skill validation test (AC: #7)
+  - [x] Create `__tests__/sdk/skills.test.ts`
+  - [x] Create mock that simulates a workflow skill response
+  - [x] Test `executeSkill('/bmad:bmm:workflows:research')` mock execution
+  - [x] Verify settingSources, cwd, and allowedTools are correct
+  - [x] Verify streaming messages are captured
+  - [x] Verify skill output is extracted
 
-- [ ] Task 6: Add agent skill validation test (AC: #7)
-  - [ ] Create mock that simulates an agent skill response
-  - [ ] Test `executeSkill('/bmad:bmm:agents:analyst')` mock execution
-  - [ ] Verify agent invocation format is correct
-  - [ ] Verify agent response is captured
+- [x] Task 6: Add agent skill validation test (AC: #7)
+  - [x] Create mock that simulates an agent skill response
+  - [x] Test `executeSkill('/bmad:bmm:agents:analyst')` mock execution
+  - [x] Verify agent invocation format is correct
+  - [x] Verify agent response is captured
 
-- [ ] Task 7: Add integration tests for options (AC: #1, #2, #3)
-  - [ ] Test `getSkillsOptions()` returns correct settingSources
-  - [ ] Test `getSkillsOptions()` returns correct cwd
-  - [ ] Test `getSkillsOptions()` includes 'Skill' in allowedTools
-  - [ ] Test options merge correctly with executeQuery defaults
+- [x] Task 7: Add integration tests for options (AC: #1, #2, #3)
+  - [x] Test `getSkillsOptions()` returns correct settingSources
+  - [x] Test `getSkillsOptions()` returns correct cwd
+  - [x] Test `getSkillsOptions()` includes 'Skill' in allowedTools
+  - [x] Test options merge correctly with executeQuery defaults
 
-- [ ] Task 8: Verification (All ACs)
-  - [ ] Run `bun run typecheck` - must pass
-  - [ ] Run `bun test` - all tests must pass
-  - [ ] Verify no `as` type casting used (except documented SDK boundary)
-  - [ ] Verify no `!` non-null assertions used
-  - [ ] Verify all imports use `@/` path alias
-  - [ ] Review log.info() calls for skill invocation/completion
+- [x] Task 8: Verification (All ACs)
+  - [x] Run `bun run typecheck` - must pass
+  - [x] Run `bun test` - all tests must pass
+  - [x] Verify no `as` type casting used (except documented SDK boundary)
+  - [x] Verify no `!` non-null assertions used
+  - [x] Verify all imports use `@/` path alias
+  - [x] Review log.info() calls for skill invocation/completion
 
 ## Dev Notes
 
@@ -728,10 +728,45 @@ This story implements:
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### Debug Log References
 
 ### Completion Notes List
 
+- Task 1-4: Created `src/sdk/skills.ts` with:
+  - `BMAD_SKILLS_OPTIONS` constant: settingSources: ['project'], cwd: process.cwd(), allowedTools: ['Skill']
+  - `getSkillsOptions()` function with smart allowedTools array merging
+  - `isSkillToolUse()` type guard for detecting Skill tool use in messages
+  - `SDKSkillToolUse` interface for skill tool call content blocks
+  - `SkillExecutionResult` interface for structured results
+  - `executeSkill()` function for invoking BMAD skills via SDK
+  - `validateSkillCompatibility()` utility for integration testing
+  - Proper error handling with OrchestratorError('SDK_QUERY_FAILED')
+  - log.info() for skill invocation and completion
+  - log.debug() for skill prompt and tool use detection
+
+- Task 5-7: Created `__tests__/sdk/skills.test.ts` with 36 tests:
+  - BMAD_SKILLS_OPTIONS constant tests (AC #1, #2, #3)
+  - getSkillsOptions tests for merging behavior
+  - isSkillToolUse type guard tests
+  - executeSkill workflow skill tests (AC #4, #7)
+  - executeSkill agent skill tests (AC #7)
+  - Skill output capture tests (AC #5)
+  - Options handling tests
+  - Error handling tests
+  - SkillExecutionResult interface tests
+  - Integration tests for options flow (AC #1, #2, #3)
+
+- Task 8: Verification passed:
+  - `bun run typecheck` - PASS (no errors)
+  - `bun test` - PASS (503/503 tests)
+  - No `as` type casting (except `as const` for literal types in tests)
+  - No `!` non-null assertions
+  - All imports use `@/` path alias
+  - log.info() calls verified for skill invocation/completion
+
 ### File List
+
+- src/sdk/skills.ts (NEW) - BMAD skills configuration and execution module
+- __tests__/sdk/skills.test.ts (NEW) - Unit and integration tests for skills module
