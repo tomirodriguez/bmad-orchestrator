@@ -126,3 +126,13 @@ development_status:
   10-5-implement-display-modes: done
   10-6-add-config-option-and-cli-integration: done
   epic-10-retrospective: optional
+
+  # Epic 11: Test Epic for TUI Development
+  # Dummy epic for testing the TUI dashboard
+  epic-11: in-progress
+  11-1-first-test-story: done
+  11-2-second-test-story: done
+  11-3-third-test-story: done
+  11-4-fourth-test-story: backlog
+  11-5-fifth-test-story: backlog
+  epic-11-retrospective: optional
