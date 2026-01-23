@@ -1,6 +1,6 @@
 # Story 8.1: Migrate Create Story Phase to SDK
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -26,51 +26,51 @@ So that **I get streaming visibility during story creation**.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Update create-story.ts to use executor factory (AC: #1, #2, #6)
-  - [ ] Import `createExecutor` from `@/executor/factory`
-  - [ ] Import `Executor`, `ExecutorMessage`, `ExecutorResult` from `@/executor/executor-interface`
-  - [ ] Replace direct `executeClaudeCode` call with executor factory
-  - [ ] Build prompt: `/bmad:bmm:workflows:create-story ${storyKey}`
-  - [ ] Call executor with prompt and options
-  - [ ] Preserve existing PhaseResult return format
+- [x] Task 1: Update create-story.ts to use executor factory (AC: #1, #2, #6)
+  - [x] Import `createExecutor` from `@/executor/factory`
+  - [x] Import `Executor`, `ExecutorMessage`, `ExecutorResult` from `@/executor/executor-interface`
+  - [x] Replace direct `executeClaudeCode` call with executor factory
+  - [x] Build prompt: `/bmad:bmm:workflows:create-story ${storyKey}`
+  - [x] Call executor with prompt and options
+  - [x] Preserve existing PhaseResult return format
 
-- [ ] Task 2: Implement streaming message handling (AC: #3)
-  - [ ] Iterate over executor.execute() async generator
-  - [ ] Log each message with `log.debug()` in verbose mode
-  - [ ] Collect messages for final output construction
-  - [ ] Log tool_use messages with tool name when verbose
+- [x] Task 2: Implement streaming message handling (AC: #3)
+  - [x] Iterate over executor.execute() async generator
+  - [x] Log each message with `log.debug()` in verbose mode
+  - [x] Collect messages for final output construction
+  - [x] Log tool_use messages with tool name when verbose
 
-- [ ] Task 3: Implement completion detection and metrics capture (AC: #4, #5)
-  - [ ] Detect completion from ExecutorResult.success
-  - [ ] Extract metrics from ExecutorResult.metrics (SDK only)
-  - [ ] Log metrics summary in verbose mode if available
-  - [ ] Return PhaseResult with optional metrics field
+- [x] Task 3: Implement completion detection and metrics capture (AC: #4, #5)
+  - [x] Detect completion from ExecutorResult.success
+  - [x] Extract metrics from ExecutorResult.metrics (SDK only)
+  - [x] Log metrics summary in verbose mode if available
+  - [x] Return PhaseResult with optional metrics field
 
-- [ ] Task 4: Update PhaseResult type for metrics (AC: #5, #7)
-  - [ ] Add optional `metrics?: ExecutionMetrics` field to PhaseResult type in `src/pipeline/types.ts`
-  - [ ] Ensure PhaseResult structure is consistent between CLI and SDK modes
-  - [ ] Document the new field with JSDoc
+- [x] Task 4: Update PhaseResult type for metrics (AC: #5, #7)
+  - [x] Add optional `metrics?: ExecutionMetrics` field to PhaseResult type in `src/pipeline/types.ts`
+  - [x] Ensure PhaseResult structure is consistent between CLI and SDK modes
+  - [x] Document the new field with JSDoc
 
-- [ ] Task 5: Create unit tests (All ACs)
-  - [ ] Create/update `__tests__/pipeline/create-story.test.ts`:
-    - [ ] Test CLI mode: executeCreateStory uses CLI executor when BMAD_USE_SDK=false
-    - [ ] Test SDK mode: executeCreateStory uses SDK executor when BMAD_USE_SDK=true
-    - [ ] Test streaming: messages are logged with log.debug when verbose=true
-    - [ ] Test success: returns PhaseResult with success=true on completion
-    - [ ] Test failure: throws OrchestratorError with PHASE_TIMEOUT on failure
-    - [ ] Test metrics: PhaseResult includes metrics when SDK mode
-    - [ ] Test output format: output is consistent between CLI and SDK modes
-  - [ ] Mock executor factory to avoid real process spawning
-  - [ ] Test with forceSDKMode option for deterministic mode testing
+- [x] Task 5: Create unit tests (All ACs)
+  - [x] Create/update `__tests__/pipeline/create-story.test.ts`:
+    - [x] Test CLI mode: executeCreateStory uses CLI executor when BMAD_USE_SDK=false
+    - [x] Test SDK mode: executeCreateStory uses SDK executor when BMAD_USE_SDK=true
+    - [x] Test streaming: messages are logged with log.debug when verbose=true
+    - [x] Test success: returns PhaseResult with success=true on completion
+    - [x] Test failure: throws OrchestratorError with PHASE_TIMEOUT on failure
+    - [x] Test metrics: PhaseResult includes metrics when SDK mode
+    - [x] Test output format: output is consistent between CLI and SDK modes
+  - [x] Mock executor factory to avoid real process spawning
+  - [x] Test with forceSDKMode option for deterministic mode testing
 
-- [ ] Task 6: Integration verification (All ACs)
-  - [ ] Run `bun run typecheck` - must pass
-  - [ ] Run `bun test` - all tests must pass
-  - [ ] Verify CLI mode: `BMAD_USE_SDK=false` runs existing behavior
-  - [ ] Verify SDK mode: `BMAD_USE_SDK=true` uses SDK executor
-  - [ ] Verify no `as` type casting used
-  - [ ] Verify no `!` non-null assertions used
-  - [ ] Verify all imports use `@/` path alias
+- [x] Task 6: Integration verification (All ACs)
+  - [x] Run `bun run typecheck` - must pass
+  - [x] Run `bun test` - all tests must pass
+  - [x] Verify CLI mode: `BMAD_USE_SDK=false` runs existing behavior
+  - [x] Verify SDK mode: `BMAD_USE_SDK=true` uses SDK executor
+  - [x] Verify no `as` type casting used
+  - [x] Verify no `!` non-null assertions used
+  - [x] Verify all imports use `@/` path alias
 
 ## Dev Notes
 
@@ -407,19 +407,19 @@ __tests__/pipeline/
 
 Before marking complete, verify:
 
-1. [ ] `src/pipeline/create-story.ts` imports and uses `createExecutor` from factory
-2. [ ] `src/pipeline/types.ts` has `forceSDKMode` in PhaseOptions
-3. [ ] `src/pipeline/types.ts` has `metrics?: ExecutionMetrics` in PhaseResult
-4. [ ] Streaming messages are logged with `log.debug()` in verbose mode
-5. [ ] ExecutorResult.success is used for completion detection
-6. [ ] ExecutorResult.metrics is included in PhaseResult
-7. [ ] CLI mode (BMAD_USE_SDK=false) continues to work unchanged
-8. [ ] Output format is consistent between CLI and SDK modes
-9. [ ] All tests pass
-10. [ ] `bun run typecheck` passes with no errors
-11. [ ] No `as` type casting used
-12. [ ] No `!` non-null assertions used
-13. [ ] All imports use `@/` path alias for cross-module
+1. [x] `src/pipeline/create-story.ts` imports and uses `createExecutor` from factory
+2. [x] `src/pipeline/types.ts` has `forceSDKMode` in PhaseOptions
+3. [x] `src/pipeline/types.ts` has `metrics?: ExecutionMetrics` in PhaseResult
+4. [x] Streaming messages are logged with `log.debug()` in verbose mode
+5. [x] ExecutorResult.success is used for completion detection
+6. [x] ExecutorResult.metrics is included in PhaseResult
+7. [x] CLI mode (BMAD_USE_SDK=false) continues to work unchanged
+8. [x] Output format is consistent between CLI and SDK modes
+9. [x] All tests pass (764 tests, 23 in create-story.test.ts)
+10. [x] `bun run typecheck` passes with no errors
+11. [x] No `as` type casting used (except `as const` and type guards in tests)
+12. [x] No `!` non-null assertions used
+13. [x] All imports use `@/` path alias for cross-module
 
 ### Previous Story Intelligence (7.5)
 
@@ -452,11 +452,42 @@ Key files created in 7.5:
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### Debug Log References
 
+N/A - No issues encountered during implementation.
+
 ### Completion Notes List
 
+- **Task 1-3 (create-story.ts):** Replaced direct `executeClaudeCode` call with executor factory pattern. Now uses `createExecutor()` from `@/executor/factory` to dynamically select CLI or SDK executor based on `BMAD_USE_SDK` env var. Implemented async generator consumption with `while (!iterResult.done)` pattern for streaming messages.
+
+- **Task 2 (Streaming):** Added verbose mode streaming with `log.debug()` for text messages (truncated to 200 chars) and tool_use messages (displaying tool name). Messages are collected during iteration for final output construction.
+
+- **Task 3 (Metrics):** Completion detection uses `ExecutorResult.success`. Metrics from SDK mode are captured and logged in verbose mode showing input/output tokens and cost.
+
+- **Task 4 (Types):** Updated `src/pipeline/types.ts`:
+  - Added `import type { ExecutionMetrics }` from `@/sdk/types`
+  - Added `metrics?: ExecutionMetrics` to PhaseResult
+  - Added `forceSDKMode?: boolean` to PhaseOptions
+
+- **Task 5 (Tests):** Rewrote `__tests__/pipeline/create-story.test.ts` with 22 tests covering:
+  - Executor factory integration (CLI/SDK mode selection)
+  - Streaming message handling
+  - Metrics capture and logging
+  - Error handling (re-throw OrchestratorError, wrap unknown errors)
+  - Output format consistency between modes
+
+- **Task 6 (Verification):** All 764 tests pass, typecheck passes, no `as` casting (except `as const`), no `!` assertions, all cross-module imports use `@/` alias.
+
 ### File List
+
+- `src/pipeline/create-story.ts` (MODIFIED) - Updated to use executor factory
+- `src/pipeline/types.ts` (MODIFIED) - Added metrics to PhaseResult, forceSDKMode to PhaseOptions
+- `__tests__/pipeline/create-story.test.ts` (MODIFIED) - Rewrote tests for executor factory with 23 tests
+
+### Change Log
+
+- 2026-01-23: Migrated create-story phase to use executor factory pattern for CLI/SDK mode switching
+- 2026-01-23: [Code Review] Fixed unused import, replaced `as` casting with type guards in tests, added test for non-Error thrown values, used fixed dates for deterministic tests
 

@@ -97,7 +97,7 @@ development_status:
   # Epic 8: Workflow Migration & Production Readiness
   # Source: Technical Research - Claude SDK Migration (2026-01-22)
   epic-8: in-progress
-  8-1-migrate-create-story-phase-to-sdk: in-progress
+  8-1-migrate-create-story-phase-to-sdk: done
   8-2-migrate-dev-story-phase-to-sdk: backlog
   8-3-migrate-code-review-phase-to-sdk: backlog
   8-4-full-pipeline-integration-with-sdk: backlog

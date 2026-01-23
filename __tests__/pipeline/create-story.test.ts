@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, spyOn, test, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { OrchestratorError } from "@/errors";
 import type {
 	Executor,
@@ -54,11 +54,15 @@ function createMockExecutor(config: {
 /**
  * Creates mock execution metrics for testing
  */
+/** Fixed dates for deterministic tests */
+const FIXED_START_DATE = new Date("2026-01-23T10:00:00Z");
+const FIXED_END_DATE = new Date("2026-01-23T10:00:01Z");
+
 function createMockMetrics(): ExecutionMetrics {
 	return {
 		sessionId: "test-session-123",
-		startTime: new Date(),
-		endTime: new Date(),
+		startTime: FIXED_START_DATE,
+		endTime: FIXED_END_DATE,
 		durationMs: 1000,
 		toolCalls: [],
 		errors: [],
@@ -237,10 +241,11 @@ describe("pipeline/create-story", () => {
 			);
 
 			expect(error).toBeInstanceOf(OrchestratorError);
-			const orchError = error as OrchestratorError;
-			expect(orchError.code).toBe("PHASE_TIMEOUT");
-			expect(orchError.message).toContain("create-story");
-			expect(orchError.message).toContain("2-3-story-selector");
+			if (error instanceof OrchestratorError) {
+				expect(error.code).toBe("PHASE_TIMEOUT");
+				expect(error.message).toContain("create-story");
+				expect(error.message).toContain("2-3-story-selector");
+			}
 		});
 
 		test("logs error on failure with exit code", async () => {
@@ -290,14 +295,16 @@ describe("pipeline/create-story", () => {
 			const error = await executeCreateStory("test-story").catch(
 				(e: unknown) => e,
 			);
-			const orchError = error as OrchestratorError;
 
-			expect(orchError.context).toMatchObject({
-				storyKey: "test-story",
-				phase: "create-story",
-				exitCode: 42,
-				timedOut: true,
-			});
+			expect(error).toBeInstanceOf(OrchestratorError);
+			if (error instanceof OrchestratorError) {
+				expect(error.context).toMatchObject({
+					storyKey: "test-story",
+					phase: "create-story",
+					exitCode: 42,
+					timedOut: true,
+				});
+			}
 		});
 	});
 
@@ -490,9 +497,35 @@ describe("pipeline/create-story", () => {
 			);
 
 			expect(error).toBeInstanceOf(OrchestratorError);
-			const orchError = error as OrchestratorError;
-			expect(orchError.code).toBe("PHASE_TIMEOUT");
-			expect(orchError.message).toContain("Unexpected error");
+			if (error instanceof OrchestratorError) {
+				expect(error.code).toBe("PHASE_TIMEOUT");
+				expect(error.message).toContain("Unexpected error");
+			}
+		});
+
+		test("wraps non-Error thrown values in OrchestratorError", async () => {
+			const failingExecutor: Executor = {
+				execute: async function* (): AsyncGenerator<
+					ExecutorMessage,
+					ExecutorResult
+				> {
+					// eslint-disable-next-line @typescript-eslint/only-throw-error
+					throw "string error";
+				},
+			};
+			createExecutorSpy = spyOn(factory, "createExecutor").mockReturnValue(
+				failingExecutor,
+			);
+
+			const error = await executeCreateStory("test-story").catch(
+				(e: unknown) => e,
+			);
+
+			expect(error).toBeInstanceOf(OrchestratorError);
+			if (error instanceof OrchestratorError) {
+				expect(error.code).toBe("PHASE_TIMEOUT");
+				expect(error.message).toContain("Unknown error");
+			}
 		});
 	});
 
