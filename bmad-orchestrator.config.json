@@ -1,0 +1,9 @@
+{
+  "epic": null,
+  "fromStory": null,
+  "verbose": false,
+  "onError": "abort",
+  "autoCommit": true,
+  "resume": false,
+  "useSDK": false
+}

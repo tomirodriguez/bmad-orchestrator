@@ -24,7 +24,7 @@ export async function executeCreateStory(
 	storyKey: string,
 	options: PhaseOptions = {},
 ): Promise<PhaseResult> {
-	const { verbose = false, cwd, forceSDKMode } = options;
+	const { verbose = false, cwd, forceSDKMode, useSDK } = options;
 	const phase = "create-story" as const;
 
 	log.info(`Story ${storyKey}: Starting ${phase} phase`);
@@ -33,10 +33,11 @@ export async function executeCreateStory(
 	// Build the prompt for BMAD workflow
 	const prompt = `/bmad:bmm:workflows:create-story ${storyKey}`;
 
-	// Create executor based on BMAD_USE_SDK env var (or forceSDKMode for testing)
+	// Create executor based on config or BMAD_USE_SDK env var (forceSDKMode for testing)
 	const executor: Executor = createExecutor({
 		verbose,
 		forceSDKMode,
+		useSDKFromConfig: useSDK,
 	});
 
 	// Collect all messages and get final result

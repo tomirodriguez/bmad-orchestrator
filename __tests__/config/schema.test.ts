@@ -186,6 +186,7 @@ describe("Type exports", () => {
 			onError: "retry",
 			autoCommit: false,
 			resume: true,
+			useSDK: false,
 		};
 		expect(config.epic).toBe(1);
 	});

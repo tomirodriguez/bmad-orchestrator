@@ -42,6 +42,8 @@ export const ConfigFileSchema = z.object({
 	autoCommit: z.boolean().default(true),
 	/** Resume from previous state */
 	resume: z.boolean().default(false),
+	/** Use Anthropic SDK instead of Claude Code CLI (SDK has API costs) */
+	useSDK: z.boolean().default(false),
 });
 
 /**
@@ -54,6 +56,7 @@ export const DEFAULT_CONFIG_FILE = {
 	onError: "abort" as const,
 	autoCommit: true,
 	resume: false,
+	useSDK: false,
 } satisfies ConfigFile;
 
 // Inferred types from schemas

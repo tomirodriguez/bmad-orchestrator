@@ -53,6 +53,8 @@ export function isSDKModeEnabled(): boolean {
 export interface ExecutorFactoryOptions {
 	/** Override SDK mode detection (for testing) */
 	forceSDKMode?: boolean;
+	/** Use SDK mode from config file (takes precedence over env var) */
+	useSDKFromConfig?: boolean;
 	/** Verbose logging */
 	verbose?: boolean;
 	/** CLI-specific config */
@@ -78,7 +80,9 @@ export interface ExecutorFactoryOptions {
  * ```
  */
 export function createExecutor(options?: ExecutorFactoryOptions): Executor {
-	const useSDK = options?.forceSDKMode ?? isSDKModeEnabled();
+	// Priority: forceSDKMode (testing) > useSDKFromConfig (config file) > env var
+	const useSDK =
+		options?.forceSDKMode ?? options?.useSDKFromConfig ?? isSDKModeEnabled();
 	const verbose = options?.verbose ?? false;
 
 	if (useSDK) {

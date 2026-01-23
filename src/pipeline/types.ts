@@ -38,6 +38,8 @@ export interface PhaseOptions {
 	storyFilePath?: string;
 	/** Override SDK mode detection (for testing) */
 	forceSDKMode?: boolean;
+	/** Use SDK mode from config file (SDK has API costs) */
+	useSDK?: boolean;
 	/**
 	 * Previous session ID for potential context continuation.
 	 *
@@ -64,6 +66,8 @@ export interface PipelineOptions {
 	noCommit?: boolean;
 	/** Start from specific story key (e.g., "1-3" or "1-3-setup") */
 	fromStory?: string;
+	/** Use SDK mode instead of CLI spawn (SDK has API costs) */
+	useSDK?: boolean;
 }
 
 /**

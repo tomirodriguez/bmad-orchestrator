@@ -54,6 +54,7 @@ program
 				resume: config.resume,
 				noCommit: !config.autoCommit, // INVERTED: autoCommit=true means noCommit=false
 				fromStory: config.fromStory ?? undefined, // null → undefined
+				useSDK: config.useSDK,
 			});
 
 			if (!result.success) {

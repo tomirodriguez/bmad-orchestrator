@@ -24,7 +24,7 @@ export async function executeDevStory(
 	storyKey: string,
 	options: PhaseOptions = {},
 ): Promise<PhaseResult> {
-	const { verbose = false, cwd, storyFilePath, forceSDKMode } = options;
+	const { verbose = false, cwd, storyFilePath, forceSDKMode, useSDK } = options;
 	const phase = "dev-story" as const;
 
 	log.info(`Story ${storyKey}: Starting ${phase} phase`);
@@ -36,10 +36,11 @@ export async function executeDevStory(
 		storyFilePath ?? `_bmad-output/implementation-artifacts/${storyKey}.md`;
 	const prompt = `/bmad:bmm:workflows:dev-story ${storyPath} - Never commit when done`;
 
-	// Create executor based on BMAD_USE_SDK env var (or forceSDKMode for testing)
+	// Create executor based on config or BMAD_USE_SDK env var (forceSDKMode for testing)
 	const executor: Executor = createExecutor({
 		verbose,
 		forceSDKMode,
+		useSDKFromConfig: useSDK,
 	});
 
 	// Collect all messages and get final result

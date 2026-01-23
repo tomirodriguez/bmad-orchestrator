@@ -315,6 +315,7 @@ export async function runPipeline(
 		resume = false,
 		noCommit = false,
 		fromStory,
+		useSDK,
 	} = options;
 	const startTime = Date.now();
 	const errors: StoryError[] = [];
@@ -384,7 +385,7 @@ export async function runPipeline(
 		const status = await readSprintStatus(undefined, verbose);
 
 		// Phase options to pass to handlers
-		const phaseOptions: PhaseOptions = { verbose, cwd };
+		const phaseOptions: PhaseOptions = { verbose, cwd, useSDK };
 
 		// Get stories based on mode (AC2, AC3 from Story 9.5)
 		const allStories =
