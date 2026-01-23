@@ -1,12 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import {
+	type ConfigFile,
+	ConfigFileSchema,
+	DEFAULT_CONFIG_FILE,
 	type ErrorMode,
 	ErrorModeSchema,
+	parseConfigFile,
 	type PipelineConfig,
 	PipelineConfigSchema,
 	type StoryConfig,
 	StoryConfigSchema,
 } from "@/config/schema";
+import { OrchestratorError } from "@/errors";
 
 describe("ErrorModeSchema", () => {
 	test("accepts valid error modes", () => {
@@ -171,5 +176,212 @@ describe("Type exports", () => {
 			storyPath: "/test",
 		};
 		expect(config.storyPath).toBe("/test");
+	});
+
+	test("ConfigFile type is correctly inferred", () => {
+		const config: ConfigFile = {
+			epic: 1,
+			fromStory: "1-3",
+			verbose: true,
+			onError: "retry",
+			autoCommit: false,
+			resume: true,
+		};
+		expect(config.epic).toBe(1);
+	});
+});
+
+describe("ConfigFileSchema", () => {
+	// Task 3.1: Test valid complete config parses successfully
+	test("accepts valid complete config", () => {
+		const config = {
+			epic: 1,
+			fromStory: "1-3",
+			verbose: true,
+			onError: "retry",
+			autoCommit: false,
+			resume: true,
+		};
+		const result = ConfigFileSchema.safeParse(config);
+		expect(result.success).toBe(true);
+		if (result.success) {
+			expect(result.data.epic).toBe(1);
+			expect(result.data.fromStory).toBe("1-3");
+			expect(result.data.verbose).toBe(true);
+			expect(result.data.onError).toBe("retry");
+			expect(result.data.autoCommit).toBe(false);
+			expect(result.data.resume).toBe(true);
+		}
+	});
+
+	// Task 3.2: Test partial config merges with defaults correctly
+	test("partial config merges with defaults correctly", () => {
+		const config = { epic: 5, verbose: true };
+		const result = ConfigFileSchema.safeParse(config);
+		expect(result.success).toBe(true);
+		if (result.success) {
+			expect(result.data.epic).toBe(5);
+			expect(result.data.verbose).toBe(true);
+			expect(result.data.fromStory).toBeNull();
+			expect(result.data.onError).toBe("abort");
+			expect(result.data.autoCommit).toBe(true);
+			expect(result.data.resume).toBe(false);
+		}
+	});
+
+	// Task 3.3: Test empty object uses all defaults
+	test("empty object uses all defaults", () => {
+		const result = ConfigFileSchema.safeParse({});
+		expect(result.success).toBe(true);
+		if (result.success) {
+			expect(result.data.epic).toBeNull();
+			expect(result.data.fromStory).toBeNull();
+			expect(result.data.verbose).toBe(false);
+			expect(result.data.onError).toBe("abort");
+			expect(result.data.autoCommit).toBe(true);
+			expect(result.data.resume).toBe(false);
+		}
+	});
+
+	// Task 3.4: Test epic: null is accepted (all epics mode)
+	test("accepts epic: null for all epics mode", () => {
+		const result = ConfigFileSchema.safeParse({ epic: null });
+		expect(result.success).toBe(true);
+		if (result.success) {
+			expect(result.data.epic).toBeNull();
+		}
+	});
+
+	// Task 3.5: Test epic: 1 is accepted (specific epic mode)
+	test("accepts epic: 1 for specific epic mode", () => {
+		const result = ConfigFileSchema.safeParse({ epic: 1 });
+		expect(result.success).toBe(true);
+		if (result.success) {
+			expect(result.data.epic).toBe(1);
+		}
+	});
+
+	// Task 3.6: Test invalid epic (string, negative, float) throws validation error
+	test("rejects invalid epic values", () => {
+		// string
+		expect(ConfigFileSchema.safeParse({ epic: "one" }).success).toBe(false);
+		// negative
+		expect(ConfigFileSchema.safeParse({ epic: -1 }).success).toBe(false);
+		// float
+		expect(ConfigFileSchema.safeParse({ epic: 1.5 }).success).toBe(false);
+		// zero
+		expect(ConfigFileSchema.safeParse({ epic: 0 }).success).toBe(false);
+	});
+
+	// Task 3.7: Test invalid onError value throws validation error
+	test("rejects invalid onError value", () => {
+		expect(ConfigFileSchema.safeParse({ onError: "invalid" }).success).toBe(
+			false,
+		);
+		expect(ConfigFileSchema.safeParse({ onError: "continue" }).success).toBe(
+			false,
+		);
+		expect(ConfigFileSchema.safeParse({ onError: "" }).success).toBe(false);
+	});
+
+	// Task 3.8: Test invalid boolean values throw validation error
+	test("rejects invalid boolean values", () => {
+		expect(ConfigFileSchema.safeParse({ verbose: "yes" }).success).toBe(false);
+		expect(ConfigFileSchema.safeParse({ autoCommit: 1 }).success).toBe(false);
+		expect(ConfigFileSchema.safeParse({ resume: "false" }).success).toBe(false);
+	});
+
+	// Task 3.9: Test error message contains the failed field name
+	test("error message contains the failed field name", () => {
+		const result = ConfigFileSchema.safeParse({ epic: "invalid" });
+		expect(result.success).toBe(false);
+		if (!result.success) {
+			const errorMessage = result.error.issues[0]?.path[0];
+			expect(errorMessage).toBe("epic");
+		}
+	});
+
+	// Test fromStory accepts string and null
+	test("accepts fromStory as string or null", () => {
+		expect(
+			ConfigFileSchema.safeParse({ fromStory: "1-2-story" }).success,
+		).toBe(true);
+		expect(ConfigFileSchema.safeParse({ fromStory: null }).success).toBe(true);
+	});
+
+	// Test fromStory rejects invalid types
+	test("rejects invalid fromStory types", () => {
+		expect(ConfigFileSchema.safeParse({ fromStory: 123 }).success).toBe(false);
+		expect(ConfigFileSchema.safeParse({ fromStory: true }).success).toBe(false);
+	});
+});
+
+describe("DEFAULT_CONFIG_FILE", () => {
+	test("matches schema defaults", () => {
+		// Parse empty object to get schema defaults
+		const schemaDefaults = ConfigFileSchema.parse({});
+
+		// Verify DEFAULT_CONFIG_FILE matches schema defaults
+		expect(schemaDefaults.epic).toBe(DEFAULT_CONFIG_FILE.epic);
+		expect(schemaDefaults.fromStory).toBe(DEFAULT_CONFIG_FILE.fromStory);
+		expect(schemaDefaults.verbose).toBe(DEFAULT_CONFIG_FILE.verbose);
+		expect(schemaDefaults.onError).toBe(DEFAULT_CONFIG_FILE.onError);
+		expect(schemaDefaults.autoCommit).toBe(DEFAULT_CONFIG_FILE.autoCommit);
+		expect(schemaDefaults.resume).toBe(DEFAULT_CONFIG_FILE.resume);
+	});
+
+	test("is a valid ConfigFile type", () => {
+		const result = ConfigFileSchema.safeParse(DEFAULT_CONFIG_FILE);
+		expect(result.success).toBe(true);
+	});
+});
+
+describe("parseConfigFile", () => {
+	test("returns parsed config for valid input", () => {
+		const result = parseConfigFile({ epic: 1, verbose: true });
+		expect(result.epic).toBe(1);
+		expect(result.verbose).toBe(true);
+		expect(result.fromStory).toBeNull();
+		expect(result.onError).toBe("abort");
+		expect(result.autoCommit).toBe(true);
+		expect(result.resume).toBe(false);
+	});
+
+	test("returns all defaults for empty object", () => {
+		const result = parseConfigFile({});
+		expect(result).toEqual(DEFAULT_CONFIG_FILE);
+	});
+
+	test("throws OrchestratorError with CONFIG_INVALID for invalid input", () => {
+		expect(() => parseConfigFile({ epic: "invalid" })).toThrow(OrchestratorError);
+		try {
+			parseConfigFile({ epic: "invalid" });
+		} catch (error) {
+			expect(error).toBeInstanceOf(OrchestratorError);
+			const orchestratorError = error as InstanceType<typeof OrchestratorError>;
+			expect(orchestratorError.code).toBe("CONFIG_INVALID");
+		}
+	});
+
+	test("error message contains failed field name (AC7)", () => {
+		try {
+			parseConfigFile({ epic: -5 });
+		} catch (error) {
+			expect(error).toBeInstanceOf(OrchestratorError);
+			const orchestratorError = error as InstanceType<typeof OrchestratorError>;
+			expect(orchestratorError.message).toContain("epic");
+			expect(orchestratorError.context?.field).toBe("epic");
+		}
+	});
+
+	test("error context contains validation issues", () => {
+		try {
+			parseConfigFile({ onError: "invalid-mode" });
+		} catch (error) {
+			expect(error).toBeInstanceOf(OrchestratorError);
+			const orchestratorError = error as InstanceType<typeof OrchestratorError>;
+			expect(orchestratorError.context?.issues).toBeDefined();
+			expect(Array.isArray(orchestratorError.context?.issues)).toBe(true);
+		}
 	});
 });

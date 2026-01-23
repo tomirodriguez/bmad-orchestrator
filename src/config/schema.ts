@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OrchestratorError } from "@/errors";
 
 /**
  * Error mode schema - defines how the orchestrator handles errors
@@ -24,7 +25,61 @@ export const StoryConfigSchema = z.object({
 	skipTests: z.boolean().optional(),
 });
 
+/**
+ * Config file schema - validates the JSON config file structure
+ * Used for the new config-based workflow (distinct from CLI-based PipelineConfigSchema)
+ */
+export const ConfigFileSchema = z.object({
+	/** Epic number to process, null means process all epics */
+	epic: z.number().int().positive().nullable().default(null),
+	/** Start from specific story identifier */
+	fromStory: z.string().nullable().default(null),
+	/** Enable verbose logging */
+	verbose: z.boolean().default(false),
+	/** Error handling mode */
+	onError: ErrorModeSchema.default("abort"),
+	/** Auto-commit after story completion */
+	autoCommit: z.boolean().default(true),
+	/** Resume from previous state */
+	resume: z.boolean().default(false),
+});
+
+/**
+ * Default config file values matching schema defaults
+ */
+export const DEFAULT_CONFIG_FILE = {
+	epic: null,
+	fromStory: null,
+	verbose: false,
+	onError: "abort" as const,
+	autoCommit: true,
+	resume: false,
+} satisfies ConfigFile;
+
 // Inferred types from schemas
 export type ErrorMode = z.infer<typeof ErrorModeSchema>;
 export type PipelineConfig = z.infer<typeof PipelineConfigSchema>;
 export type StoryConfig = z.infer<typeof StoryConfigSchema>;
+export type ConfigFile = z.infer<typeof ConfigFileSchema>;
+
+/**
+ * Validates config file data and returns parsed result.
+ * Throws OrchestratorError with CONFIG_INVALID code on validation failure (AC7).
+ *
+ * @param data - Raw config file data to validate
+ * @returns Validated ConfigFile with defaults applied
+ * @throws OrchestratorError with code CONFIG_INVALID if validation fails
+ */
+export function parseConfigFile(data: unknown): ConfigFile {
+	const result = ConfigFileSchema.safeParse(data);
+	if (!result.success) {
+		const firstIssue = result.error.issues[0];
+		const fieldPath = firstIssue?.path.join(".") ?? "unknown";
+		const message = firstIssue?.message ?? "Validation failed";
+		throw new OrchestratorError("CONFIG_INVALID", `Invalid config field '${fieldPath}': ${message}`, {
+			field: fieldPath,
+			issues: result.error.issues,
+		});
+	}
+	return result.data;
+}
