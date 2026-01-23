@@ -13,6 +13,7 @@ export type ErrorCode =
   | 'FILE_READ_ERROR'
   | 'ALREADY_RUNNING'
   | 'STORY_NOT_FOUND'
+  | 'SDK_QUERY_FAILED'
 
 /**
  * Custom error class for the orchestrator with typed error codes

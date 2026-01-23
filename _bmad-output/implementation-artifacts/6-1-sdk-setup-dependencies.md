@@ -1,6 +1,6 @@
 # Story 6.1: SDK Setup & Dependencies
 
-Status: review
+Status: done
 
 ## Story
 
@@ -507,20 +507,20 @@ This story implements:
 ### Verification Checklist
 
 Before marking complete, verify:
-1. [ ] `@anthropic-ai/claude-agent-sdk` added to `package.json`
-2. [ ] SDK version is pinned (e.g., `^0.2.17`)
-3. [ ] `src/sdk/` folder created
-4. [ ] `src/sdk/types.ts` created with all required types
-5. [ ] Type guards implemented: `isAssistantMessage`, `isResultMessage`, `isSystemMessage`
-6. [ ] `ExecutionMetrics` interface defined with all fields
-7. [ ] `SDKQueryOptions` interface defined with all fields
-8. [ ] `bun run typecheck` passes with no errors
-9. [ ] `bun test` passes all tests (existing + new)
-10. [ ] No `as` type casting used anywhere
-11. [ ] No `!` non-null assertions used
-12. [ ] No barrel files (index.ts) created
-13. [ ] All imports use `@/` path alias for cross-module
-14. [ ] CLI still works: `bun run src/cli.ts --help`
+1. [x] `@anthropic-ai/claude-agent-sdk` added to `package.json`
+2. [x] SDK version is pinned (e.g., `^0.2.17`)
+3. [x] `src/sdk/` folder created
+4. [x] `src/sdk/types.ts` created with all required types
+5. [x] Type guards implemented: `isAssistantMessage`, `isResultMessage`, `isSystemMessage`
+6. [x] `ExecutionMetrics` interface defined with all fields
+7. [x] `SDKQueryOptions` interface defined with all fields
+8. [x] `bun run typecheck` passes with no errors
+9. [x] `bun test` passes all tests (existing + new)
+10. [x] No `as` type casting used anywhere
+11. [x] No `!` non-null assertions used
+12. [x] No barrel files (index.ts) created
+13. [x] All imports use `@/` path alias for cross-module
+14. [x] CLI still works: `bun run src/cli.ts --help`
 
 ### References
 
@@ -548,17 +548,25 @@ N/A - Clean implementation, no debug issues encountered.
 - Created src/sdk/ directory following kebab-case naming convention
 - Implemented src/sdk/types.ts with all required types:
   - SDKQueryOptions interface with BMAD-specific configuration
-  - SDKMessage union type covering assistant, user, result, and system messages
+  - SDKMessage union type covering assistant, user, result, system, partial (stream_event), and status messages
   - ExecutionMetrics interface for observability tracking
   - BmadSDKConfig interface for BMAD-specific SDK configuration
-  - Type guards: isAssistantMessage, isResultMessage, isSystemMessage, isUserMessage
-- Created comprehensive test suite with 17 tests covering all types and SDK import verification
-- All 429 tests pass (412 existing + 17 new)
+  - Type guards: isAssistantMessage, isResultMessage, isSystemMessage, isUserMessage, isPartialMessage, isStatusMessage
+  - SDKPermissionMode type with comprehensive JSDoc documentation
+- Created comprehensive test suite with 23 tests covering all types and SDK import verification
+- All 435 tests pass (412 existing + 23 new)
 - TypeScript compilation passes with no errors
 - CLI continues to work (--help, --version)
 - No type casting (`as`) used
 - No non-null assertions (`!`) used
 - No barrel files (index.ts) created
+
+**Code Review Fixes Applied (2026-01-22):**
+- Added comprehensive negative assertions to `isPartialMessage` and `isStatusMessage` tests
+- Added edge case test for `isSystemMessage` type guard
+- Added JSDoc documentation for `SDKPermissionMode` explaining each mode
+- Updated Verification Checklist to reflect completed status
+- Corrected test counts in documentation
 
 ### File List
 
@@ -575,3 +583,4 @@ N/A - Clean implementation, no debug issues encountered.
 | Date | Change | Author |
 |------|--------|--------|
 | 2026-01-22 | Story implementation complete - SDK setup with types and tests | Claude Opus 4.5 |
+| 2026-01-22 | Code review fixes: improved test coverage, added JSDoc, updated documentation | Claude Opus 4.5 |
