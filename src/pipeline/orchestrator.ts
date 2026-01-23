@@ -22,6 +22,7 @@ import {
 } from "@/sprint/story-selector";
 import type { SprintStatus, Story } from "@/sprint/types";
 import { executeCodeReview } from "./code-review";
+import type { PipelineController } from "./control";
 import { executeCreateStory } from "./create-story";
 import { executeDevStory } from "./dev-story";
 import { emit } from "./events";
@@ -105,6 +106,28 @@ function sleep(ms: number): Promise<void> {
  */
 function getBackoffMs(attempt: number): number {
 	return BASE_RETRY_MS * 3 ** attempt;
+}
+
+/**
+ * Interval for checking pause state (milliseconds)
+ */
+const PAUSE_CHECK_INTERVAL_MS = 100;
+
+/**
+ * Waits while the pipeline is paused.
+ * Checks isPaused() every 100ms until resumed.
+ *
+ * @param controller - Optional pipeline controller for pause/resume
+ * @returns Promise that resolves when not paused
+ */
+async function waitWhilePaused(
+	controller: PipelineController | undefined,
+): Promise<void> {
+	if (!controller) return;
+
+	while (controller.isPaused()) {
+		await sleep(PAUSE_CHECK_INTERVAL_MS);
+	}
 }
 
 /**
@@ -358,7 +381,9 @@ export async function runPipeline(
 		noCommit = false,
 		fromStory,
 		useSDK,
+		timeout,
 		eventHandler,
+		controller,
 	} = options;
 	const startTime = Date.now();
 	const errors: StoryError[] = [];
@@ -428,7 +453,7 @@ export async function runPipeline(
 		const status = await readSprintStatus(undefined, verbose);
 
 		// Phase options to pass to handlers
-		const phaseOptions: PhaseOptions = { verbose, cwd, useSDK };
+		const phaseOptions: PhaseOptions = { verbose, cwd, useSDK, timeout };
 
 		// Get stories based on mode (AC2, AC3 from Story 9.5)
 		const allStories =
@@ -514,6 +539,9 @@ export async function runPipeline(
 
 		// Main processing loop
 		for (let i = startIndex; i < allStories.length; i++) {
+			// Check for pause before processing each story (AC #3 from Story 10.3)
+			await waitWhilePaused(controller);
+
 			const story = allStories[i];
 			if (!story) continue;
 

@@ -5,9 +5,15 @@
  * Provides unified interface for switching between execution modes.
  */
 
+import {
+	type CliExecutorConfig,
+	createCliExecutor,
+} from "@/executor/cli-executor";
 import type { Executor } from "@/executor/executor-interface";
-import { createCliExecutor, type CliExecutorConfig } from "@/executor/cli-executor";
-import { createSdkExecutor, type SdkExecutorConfig } from "@/executor/sdk-executor";
+import {
+	createSdkExecutor,
+	type SdkExecutorConfig,
+} from "@/executor/sdk-executor";
 import { log } from "@/logger";
 
 /** Environment variable name for SDK mode flag */
@@ -71,7 +77,6 @@ export interface ExecutorFactoryOptions {
  *
  * @example
  * ```typescript
- * // Uses BMAD_USE_SDK env var to determine mode
  * const executor = createExecutor({ verbose: true })
  *
  * for await (const message of executor.execute('Hello')) {
@@ -93,11 +98,9 @@ export function createExecutor(options?: ExecutorFactoryOptions): Executor {
 		});
 	}
 
-	// @deprecated CLI mode - will be removed in v2.0.0
 	if (!cliDeprecationWarningShown) {
 		log.warn(
-			"CLI mode is deprecated and will be removed in v2.0.0. " +
-				"Set BMAD_USE_SDK=true for SDK mode with streaming, metrics, and better error handling.",
+			"CLI mode is deprecated and will be removed in v2.0.0. Set BMAD_USE_SDK=true to use SDK mode.",
 		);
 		cliDeprecationWarningShown = true;
 	}

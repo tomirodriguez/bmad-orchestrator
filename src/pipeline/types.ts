@@ -1,4 +1,5 @@
 import type { ExecutionMetrics } from "@/sdk/types";
+import type { PipelineController } from "./control";
 import type { PipelineEventHandler } from "./events";
 
 /**
@@ -41,6 +42,8 @@ export interface PhaseOptions {
 	forceSDKMode?: boolean;
 	/** Use SDK mode from config file (SDK has API costs) */
 	useSDK?: boolean;
+	/** Timeout for Claude execution in milliseconds */
+	timeout?: number;
 	/**
 	 * Previous session ID for potential context continuation.
 	 *
@@ -69,8 +72,12 @@ export interface PipelineOptions {
 	fromStory?: string;
 	/** Use SDK mode instead of CLI spawn (SDK has API costs) */
 	useSDK?: boolean;
+	/** Timeout for Claude execution in milliseconds */
+	timeout?: number;
 	/** Optional event handler for TUI observation */
 	eventHandler?: PipelineEventHandler;
+	/** Optional controller for pause/resume functionality (TUI mode) */
+	controller?: PipelineController;
 }
 
 /**

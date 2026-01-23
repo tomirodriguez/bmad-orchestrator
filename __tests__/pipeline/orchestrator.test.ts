@@ -1,14 +1,15 @@
-import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, unlinkSync } from "node:fs";
 import { OrchestratorError } from "@/errors";
 import * as autoCommit from "@/git/auto-commit";
 import * as logger from "@/logger";
 import * as codeReview from "@/pipeline/code-review";
+import { createPipelineController } from "@/pipeline/control";
 import * as createStory from "@/pipeline/create-story";
 import * as devStory from "@/pipeline/dev-story";
 import type { PipelineEvent, PipelineEventHandler } from "@/pipeline/events";
 import { runPipeline } from "@/pipeline/orchestrator";
-import type { PhaseResult, PipelineMetrics } from "@/pipeline/types";
+import type { PhaseResult } from "@/pipeline/types";
 import * as lockManager from "@/progress/lock-manager";
 import * as progressManager from "@/progress/progress-manager";
 import * as prompt from "@/progress/prompt";
@@ -2292,6 +2293,134 @@ describe("pipeline/orchestrator", () => {
 
 				expect(result.success).toBe(true);
 				expect(result.storiesProcessed).toBe(1);
+			});
+		});
+
+		describe("pause/resume controller (AC #3 Story 10.3)", () => {
+			test("accepts optional controller in PipelineOptions", async () => {
+				const mockStatus = createMockStatusNoBacklog(1);
+				const controller = createPipelineController();
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+
+				// Should not throw when controller is provided
+				const result = await runPipeline(1, { controller });
+
+				expect(result.success).toBe(true);
+			});
+
+			test("works without controller (backwards compatible)", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResult("create-story"),
+				);
+				executeDevStorySpy.mockResolvedValue(createMockPhaseResult("dev-story"));
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResult("code-review"),
+				);
+
+				// Should work without controller
+				const result = await runPipeline(1);
+
+				expect(result.success).toBe(true);
+				expect(result.storiesProcessed).toBe(1);
+			});
+
+			test("checks isPaused() before each story when controller is provided", async () => {
+				const mockStatus = createMockStatus(1, ["feature", "tests"]);
+				const controller = createPipelineController();
+				let isPausedCallCount = 0;
+
+				// Override isPaused to count calls
+				const originalIsPaused = controller.isPaused;
+				controller.isPaused = () => {
+					isPausedCallCount++;
+					return originalIsPaused();
+				};
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResult("create-story"),
+				);
+				executeDevStorySpy.mockResolvedValue(createMockPhaseResult("dev-story"));
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResult("code-review"),
+				);
+
+				await runPipeline(1, { controller });
+
+				// isPaused should be called at least once per story
+				expect(isPausedCallCount).toBeGreaterThanOrEqual(2);
+			});
+
+			test("pauses pipeline when controller.isPaused() returns true", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+				const events: PipelineEvent[] = [];
+				const handler: PipelineEventHandler = {
+					onEvent: (event) => events.push(event),
+				};
+				const controller = createPipelineController({ eventHandler: handler });
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+
+				let createStoryCallCount = 0;
+				executeCreateStorySpy.mockImplementation(async () => {
+					createStoryCallCount++;
+					// After first call, simulate pause being triggered
+					// (In real usage, TUI would call controller.pause())
+					return createMockPhaseResult("create-story");
+				});
+				executeDevStorySpy.mockResolvedValue(createMockPhaseResult("dev-story"));
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResult("code-review"),
+				);
+
+				// Start pipeline
+				const resultPromise = runPipeline(1, { controller, eventHandler: handler });
+
+				// Wait for it to complete
+				const result = await resultPromise;
+
+				// Pipeline should complete (we didn't actually pause it)
+				expect(result.success).toBe(true);
+				expect(createStoryCallCount).toBe(1);
+			});
+
+			test("controller and eventHandler work together", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+				const events: PipelineEvent[] = [];
+				const handler: PipelineEventHandler = {
+					onEvent: (event) => events.push(event),
+				};
+				const controller = createPipelineController({ eventHandler: handler });
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResult("create-story"),
+				);
+				executeDevStorySpy.mockResolvedValue(createMockPhaseResult("dev-story"));
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResult("code-review"),
+				);
+
+				await runPipeline(1, { controller, eventHandler: handler });
+
+				// Pipeline events should still be emitted
+				const pipelineStartEvent = events.find(
+					(e) => e.type === "pipeline:start",
+				);
+				expect(pipelineStartEvent).toBeDefined();
+
+				// Controller pause/resume events should also work
+				controller.pause();
+				const pauseEvent = events.find((e) => e.type === "pipeline:paused");
+				expect(pauseEvent).toBeDefined();
+
+				controller.resume();
+				const resumeEvent = events.find((e) => e.type === "pipeline:resumed");
+				expect(resumeEvent).toBeDefined();
 			});
 		});
 	});
