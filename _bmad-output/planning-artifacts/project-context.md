@@ -177,6 +177,7 @@ if (!result.success) throw new OrchestratorError('YAML_PARSE_ERROR', ...)
 5. **Never throw plain Error** - Use OrchestratorError
 6. **Never use relative cross-module imports** - Use @/ aliases
 7. **Never leave child processes untracked** - Always register PIDs
+8. **Never run tests against files without a timeout setup or in watch mode** - Make sure that they wont be running indefinitely if something goes wrong
 
 ---
 
