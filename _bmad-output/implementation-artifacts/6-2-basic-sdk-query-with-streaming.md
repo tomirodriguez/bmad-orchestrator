@@ -528,7 +528,7 @@ Before marking complete, verify:
 9. [x] `OrchestratorError` thrown on failure (not plain Error)
 10. [x] `bun run typecheck` passes with no errors
 11. [x] `bun test` passes all tests (467 tests passing)
-12. [x] No `as` type casting used (except SDK message type narrowing where unavoidable)
+12. [x] No `as` type casting used (except documented SDK→wrapper type boundary with validation)
 13. [x] No `!` non-null assertions used
 14. [x] All imports use `@/` path alias for cross-module
 15. [x] Tests verify streaming behavior works correctly (32 new tests)
@@ -589,7 +589,7 @@ Claude Opus 4.5 (claude-opus-4-5-20251101)
   - Edge cases (empty streams, long prompts, multiple results)
   - Verbose logging paths
 - Used type guards from `@/sdk/types` for type-safe message handling
-- Single unavoidable `as SDKMessage` cast due to SDK returning untyped stream, with validation before use
+- Single documented `as SDKMessage` cast at SDK→wrapper type boundary (SDK types ≠ wrapper types, validated before cast)
 - All ACs satisfied and verified
 
 ### File List
@@ -597,7 +597,9 @@ Claude Opus 4.5 (claude-opus-4-5-20251101)
 - `src/sdk/query.ts` (created) - SDK query execution with streaming
 - `src/errors.ts` (modified) - Added SDK_QUERY_FAILED error code
 - `__tests__/sdk/query.test.ts` (created) - 32 unit tests
+- `_bmad-output/planning-artifacts/project-context.md` (modified) - Added SDK_QUERY_FAILED to valid error codes
 
 ## Change Log
 
+- 2026-01-22: Code review fixes - Added PROMPT_SNIPPET_LENGTH constant, updated project-context.md with SDK_QUERY_FAILED, removed unused import in tests, clarified type boundary documentation
 - 2026-01-22: Story 6.2 implemented - Basic SDK Query with Streaming (all tasks complete, 467 tests passing)

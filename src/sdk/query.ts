@@ -16,6 +16,9 @@ import {
   isResultMessage,
 } from '@/sdk/types'
 
+/** Maximum length for prompt snippets in logs and error context */
+const PROMPT_SNIPPET_LENGTH = 100
+
 /**
  * Result of a query execution
  */
@@ -60,7 +63,7 @@ export async function* executeQuery(
   const mergedOptions = { ...DEFAULT_OPTIONS, ...options }
   const verbose = mergedOptions.verbose ?? false
 
-  log.debug(`SDK query starting with prompt: ${prompt.slice(0, 50)}...`, verbose)
+  log.debug(`SDK query starting with prompt: ${prompt.slice(0, PROMPT_SNIPPET_LENGTH)}...`, verbose)
 
   let sessionId = ''
   const messages: SDKMessage[] = []
@@ -93,6 +96,8 @@ export async function* executeQuery(
         continue
       }
 
+      // Type boundary: SDK returns its own SDKMessage type, we use our wrapper type
+      // The cast is safe after validation - structurally compatible but different type definitions
       const sdkMessage = message as SDKMessage
 
       log.debug(`Message received: ${sdkMessage.type}`, verbose)
@@ -142,7 +147,7 @@ export async function* executeQuery(
 
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     throw new OrchestratorError('SDK_QUERY_FAILED', `SDK query failed: ${errorMessage}`, {
-      prompt: prompt.slice(0, 100),
+      prompt: prompt.slice(0, PROMPT_SNIPPET_LENGTH),
     })
   }
 
