@@ -1,4 +1,5 @@
 import type { ExecutionMetrics } from "@/sdk/types";
+import type { PipelineEventHandler } from "./events";
 
 /**
  * Pipeline phases in execution order
@@ -68,6 +69,8 @@ export interface PipelineOptions {
 	fromStory?: string;
 	/** Use SDK mode instead of CLI spawn (SDK has API costs) */
 	useSDK?: boolean;
+	/** Optional event handler for TUI observation */
+	eventHandler?: PipelineEventHandler;
 }
 
 /**

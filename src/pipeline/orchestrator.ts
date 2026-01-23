@@ -24,10 +24,13 @@ import type { SprintStatus, Story } from "@/sprint/types";
 import { executeCodeReview } from "./code-review";
 import { executeCreateStory } from "./create-story";
 import { executeDevStory } from "./dev-story";
+import { emit } from "./events";
+import type { PipelineEventHandler } from "./events";
 import { createPipelineMetricsAccumulator } from "./metrics-accumulator";
 import type { PipelineMetricsAccumulator } from "./metrics-accumulator";
 import type {
 	Phase,
+	PhaseMetrics,
 	PhaseOptions,
 	PhaseResult,
 	PipelineOptions,
@@ -195,6 +198,27 @@ async function executePhaseWithRetry(
 }
 
 /**
+ * Converts SDK ExecutionMetrics to pipeline PhaseMetrics format
+ */
+function convertToPhaseMetrics(
+	phase: Phase,
+	metrics: PhaseResult["metrics"],
+	durationMs: number,
+): PhaseMetrics | undefined {
+	if (!metrics) return undefined;
+
+	return {
+		phase,
+		sessionId: metrics.sessionId,
+		costUsd: metrics.totalCostUsd,
+		tokensInput: metrics.tokenUsage.input,
+		tokensOutput: metrics.tokenUsage.output,
+		toolCalls: metrics.toolCalls.length,
+		durationMs,
+	};
+}
+
+/**
  * Processes a single story through phases
  *
  * @param storyKey - Story key to process
@@ -204,6 +228,7 @@ async function executePhaseWithRetry(
  * @param currentStoriesCompleted - Count of stories completed so far
  * @param useRetry - Whether to use retry logic
  * @param metricsAccumulator - Accumulator for collecting phase metrics
+ * @param eventHandler - Optional event handler for TUI observation
  */
 async function processStory(
 	storyKey: string,
@@ -213,6 +238,7 @@ async function processStory(
 	currentStoriesCompleted: number,
 	useRetry: boolean,
 	metricsAccumulator: PipelineMetricsAccumulator,
+	eventHandler?: PipelineEventHandler,
 ): Promise<void> {
 	const { verbose = false } = options;
 
@@ -275,6 +301,22 @@ async function processStory(
 		// Record metrics for SDK summary
 		metricsAccumulator.recordPhase(phaseResult);
 
+		// Emit story:phase-complete event
+		emit(
+			eventHandler,
+			{
+				type: "story:phase-complete",
+				storyKey,
+				phase,
+				metrics: convertToPhaseMetrics(
+					phase,
+					phaseResult.metrics,
+					phaseResult.durationMs ?? 0,
+				),
+			},
+			verbose,
+		);
+
 		// Log SDK message counts per phase in verbose mode
 		if (verbose && phaseResult.metrics) {
 			const m = phaseResult.metrics;
@@ -316,6 +358,7 @@ export async function runPipeline(
 		noCommit = false,
 		fromStory,
 		useSDK,
+		eventHandler,
 	} = options;
 	const startTime = Date.now();
 	const errors: StoryError[] = [];
@@ -392,6 +435,17 @@ export async function runPipeline(
 			epicNumber === null
 				? getAllBacklogStories(status, verbose)
 				: getStoriesForEpic(status, epicNumber);
+
+		// Emit pipeline:start event
+		emit(
+			eventHandler,
+			{
+				type: "pipeline:start",
+				epicNumber,
+				totalStories: allStories.length,
+			},
+			verbose,
+		);
 
 		// Determine starting index
 		let startIndex = 0;
@@ -503,6 +557,17 @@ export async function runPipeline(
 					);
 				}
 
+				// Emit story:start event before processing
+				emit(
+					eventHandler,
+					{
+						type: "story:start",
+						storyKey,
+						phase: phaseToStartFrom ?? "create-story",
+					},
+					verbose,
+				);
+
 				await processStory(
 					storyKey,
 					storyEpicNumber,
@@ -511,7 +576,11 @@ export async function runPipeline(
 					storiesProcessed,
 					onError === "retry",
 					metricsAccumulator,
+					eventHandler,
 				);
+
+				// Emit story:complete event after successful processing
+				emit(eventHandler, { type: "story:complete", storyKey }, verbose);
 
 				// Update story status to done after successful completion (non-critical)
 				try {
@@ -565,6 +634,13 @@ export async function runPipeline(
 				const errorPhase: Phase = isValidPhase(contextPhase)
 					? contextPhase
 					: "create-story";
+
+				// Emit story:error event
+				emit(
+					eventHandler,
+					{ type: "story:error", storyKey, error: message },
+					verbose,
+				);
 
 				errors.push({
 					storyKey,
@@ -660,7 +736,7 @@ export async function runPipeline(
 			}
 		}
 
-		return {
+		const result: PipelineResult = {
 			storiesProcessed,
 			success,
 			errors,
@@ -668,6 +744,11 @@ export async function runPipeline(
 			epicComplete,
 			metrics: hasSDKMetrics ? pipelineMetrics : undefined,
 		};
+
+		// Emit pipeline:complete event
+		emit(eventHandler, { type: "pipeline:complete", result }, verbose);
+
+		return result;
 	} finally {
 		// Always release lock, even on error
 		await releaseLock(verbose);

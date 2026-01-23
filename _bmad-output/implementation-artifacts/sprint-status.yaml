@@ -120,7 +120,7 @@ development_status:
   # Source: Architecture Document - TUI Feature Architecture (2026-01-23)
   epic-10: in-progress
   10-1-add-ink-dependencies-and-base-structure: done
-  10-2-implement-pipeline-event-emitter: backlog
+  10-2-implement-pipeline-event-emitter: done
   10-3-implement-pipeline-controller-pause-resume: backlog
   10-4-build-dashboard-components: backlog
   10-5-implement-display-modes: backlog
