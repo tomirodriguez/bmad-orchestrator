@@ -86,8 +86,8 @@ development_status:
 
   # Epic 7: Core Orchestrator Functions & Agent Definitions
   # Source: Technical Research - Claude SDK Migration (2026-01-22)
-  epic-7: backlog
-  7-1-sdk-orchestrator-module: backlog
+  epic-7: in-progress
+  7-1-sdk-orchestrator-module: in-progress
   7-2-bmad-agent-definitions: backlog
   7-3-metrics-cost-tracking: backlog
   7-4-custom-mcp-tools: backlog
