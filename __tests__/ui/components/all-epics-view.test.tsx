@@ -15,6 +15,9 @@ describe("AllEpicsView", () => {
 		totalCostUsd: 0,
 		durationMs: 0,
 		epics: [],
+		startedAt: null,
+		isComplete: false,
+		elapsedMs: 0,
 	};
 
 	test("renders EpicProgress for each epic", () => {
@@ -105,6 +108,7 @@ describe("AllEpicsView", () => {
 			epics,
 			totalCostUsd: 0.1234,
 			durationMs: 120000,
+			elapsedMs: 120000, // used for display
 			currentPhase: "code-review",
 		};
 

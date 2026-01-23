@@ -29,7 +29,7 @@ export function SingleEpicView({ state }: SingleEpicViewProps) {
 				totalStories={state.totalStories}
 				currentPhase={state.currentPhase}
 				totalCostUsd={state.totalCostUsd}
-				durationMs={state.durationMs}
+				durationMs={state.elapsedMs}
 			/>
 		</Box>
 	);

@@ -2178,7 +2178,12 @@ describe("pipeline/orchestrator", () => {
 				expect(eventTypes).toEqual([
 					"pipeline:start",
 					"story:start",
-					"story:phase-complete", // create-story
+					"story:phase-start", // create-story start
+					"story:phase-complete", // create-story complete
+					"story:phase-start", // dev-story start
+					"story:phase-complete", // dev-story complete
+					"story:phase-start", // code-review start
+					"story:phase-complete", // code-review complete
 					"story:phase-complete", // dev-story
 					"story:phase-complete", // code-review
 					"story:complete",

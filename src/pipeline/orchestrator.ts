@@ -284,6 +284,13 @@ async function processStory(
 		const phase = PHASES[i];
 		if (!phase) continue;
 
+		// Emit story:phase-start event for each phase (enables TUI phase tracking)
+		emit(
+			eventHandler,
+			{ type: "story:phase-start", storyKey, phase },
+			verbose,
+		);
+
 		// Save progress BEFORE starting phase (so we can resume from here)
 		const progressState: ProgressState = {
 			epicNumber,
@@ -466,13 +473,19 @@ export async function runPipeline(
 		const epics =
 			epicNumber === null ? getEpicMetadata(status, verbose) : undefined;
 
-		// Emit pipeline:start event
+		// Count stories already completed (for accurate progress display)
+		const alreadyCompletedCount = allStories.filter(
+			(s) => s.status === "done",
+		).length;
+
+		// Emit pipeline:start event with total stories and pre-completed count
 		emit(
 			eventHandler,
 			{
 				type: "pipeline:start",
 				epicNumber,
 				totalStories: allStories.length,
+				storiesCompleted: alreadyCompletedCount,
 				epics,
 			},
 			verbose,

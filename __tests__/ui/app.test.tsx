@@ -17,6 +17,9 @@ describe("App", () => {
 		totalCostUsd: 0,
 		durationMs: 0,
 		epics: [],
+		startedAt: null,
+		isComplete: false,
+		elapsedMs: 0,
 	};
 
 	test("renders SingleEpicView when epicNumber is set", () => {

@@ -1,4 +1,4 @@
-import { useReducer, useCallback } from "react";
+import { useReducer, useCallback, useEffect } from "react";
 import type {
 	PipelineEvent,
 	PipelineEventHandler,
@@ -54,10 +54,16 @@ export interface PipelineState {
 	isPaused: boolean;
 	/** Total cost in USD across all phases */
 	totalCostUsd: number;
-	/** Total duration in milliseconds */
+	/** Total duration in milliseconds (accumulated from phase metrics) */
 	durationMs: number;
 	/** Epic progress data for all-epics mode */
 	epics: EpicState[];
+	/** Pipeline start timestamp for real-time duration tracking (null when not running) */
+	startedAt: number | null;
+	/** Whether the pipeline has completed */
+	isComplete: boolean;
+	/** Current elapsed time in milliseconds (for real-time display) */
+	elapsedMs: number;
 }
 
 /**
@@ -68,9 +74,11 @@ export type PipelineStateAction =
 			type: "PIPELINE_START";
 			epicNumber: number | null;
 			totalStories: number;
+			storiesCompleted?: number;
 			epics?: EpicMetadata[];
 	  }
 	| { type: "STORY_START"; storyKey: string; phase: Phase }
+	| { type: "STORY_PHASE_START"; storyKey: string; phase: Phase }
 	| {
 			type: "STORY_PHASE_COMPLETE";
 			storyKey: string;
@@ -81,7 +89,8 @@ export type PipelineStateAction =
 	| { type: "STORY_ERROR"; storyKey: string; error: string }
 	| { type: "PIPELINE_COMPLETE" }
 	| { type: "PIPELINE_PAUSED" }
-	| { type: "PIPELINE_RESUMED" };
+	| { type: "PIPELINE_RESUMED" }
+	| { type: "TICK"; now: number };
 
 /**
  * Creates the initial state for the pipeline
@@ -98,6 +107,9 @@ export function createInitialState(): PipelineState {
 		totalCostUsd: 0,
 		durationMs: 0,
 		epics: [],
+		startedAt: null,
+		isComplete: false,
+		elapsedMs: 0,
 	};
 }
 
@@ -163,7 +175,22 @@ export function pipelineReducer(
 				...state,
 				epicNumber: action.epicNumber,
 				totalStories: action.totalStories,
+				storiesCompleted: action.storiesCompleted ?? 0,
 				epics,
+				startedAt: Date.now(),
+				isComplete: false,
+				elapsedMs: 0,
+			};
+		}
+
+		case "TICK": {
+			// Only tick if pipeline is running and not complete
+			if (state.startedAt === null || state.isComplete) {
+				return state;
+			}
+			return {
+				...state,
+				elapsedMs: action.now - state.startedAt,
 			};
 		}
 
@@ -207,6 +234,21 @@ export function pipelineReducer(
 				currentStoryKey: action.storyKey,
 				currentPhase: action.phase,
 				epics: deriveEpicsFromStories(updatedStories),
+			};
+		}
+
+		case "STORY_PHASE_START": {
+			// Update current phase when a new phase starts
+			const updatedStories = state.stories.map((story) =>
+				story.key === action.storyKey
+					? { ...story, currentPhase: action.phase }
+					: story,
+			);
+
+			return {
+				...state,
+				stories: updatedStories,
+				currentPhase: action.phase,
 			};
 		}
 
@@ -268,9 +310,16 @@ export function pipelineReducer(
 		case "PIPELINE_RESUMED":
 			return { ...state, isPaused: false };
 
-		case "PIPELINE_COMPLETE":
-			// Preserve final state on completion
-			return state;
+		case "PIPELINE_COMPLETE": {
+			// Preserve final state and mark as complete, capture final elapsed time
+			const finalElapsed =
+				state.startedAt !== null ? Date.now() - state.startedAt : state.elapsedMs;
+			return {
+				...state,
+				isComplete: true,
+				elapsedMs: finalElapsed,
+			};
+		}
 
 		default:
 			return state;
@@ -287,12 +336,20 @@ export function mapEventToAction(event: PipelineEvent): PipelineStateAction {
 				type: "PIPELINE_START",
 				epicNumber: event.epicNumber,
 				totalStories: event.totalStories,
+				storiesCompleted: event.storiesCompleted,
 				epics: event.epics,
 			};
 
 		case "story:start":
 			return {
 				type: "STORY_START",
+				storyKey: event.storyKey,
+				phase: event.phase,
+			};
+
+		case "story:phase-start":
+			return {
+				type: "STORY_PHASE_START",
 				storyKey: event.storyKey,
 				phase: event.phase,
 			};
@@ -346,6 +403,11 @@ export function mapEventToAction(event: PipelineEvent): PipelineStateAction {
  * }
  * ```
  */
+/**
+ * Interval for duration timer updates (milliseconds)
+ */
+const TICK_INTERVAL_MS = 1000;
+
 export function usePipelineState(): {
 	state: PipelineState;
 	eventHandler: PipelineEventHandler;
@@ -358,6 +420,22 @@ export function usePipelineState(): {
 			dispatch(action);
 		}, []),
 	};
+
+	// Timer effect for real-time duration updates
+	useEffect(() => {
+		// Only run timer when pipeline is active (started and not complete)
+		if (state.startedAt === null || state.isComplete) {
+			return;
+		}
+
+		const intervalId = setInterval(() => {
+			dispatch({ type: "TICK", now: Date.now() });
+		}, TICK_INTERVAL_MS);
+
+		return () => {
+			clearInterval(intervalId);
+		};
+	}, [state.startedAt, state.isComplete]);
 
 	return { state, eventHandler };
 }

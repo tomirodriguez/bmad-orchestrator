@@ -15,6 +15,9 @@ describe("SingleEpicView", () => {
 		totalCostUsd: 0,
 		durationMs: 0,
 		epics: [],
+		startedAt: null,
+		isComplete: false,
+		elapsedMs: 0,
 	};
 
 	test("renders StoryList with stories", () => {
@@ -41,7 +44,8 @@ describe("SingleEpicView", () => {
 			totalStories: 5,
 			currentPhase: "dev-story",
 			totalCostUsd: 0.0234,
-			durationMs: 754000, // 754000ms = 12m 34s
+			durationMs: 754000, // legacy accumulated duration
+			elapsedMs: 754000, // 754000ms = 12m 34s (used for display)
 		};
 
 		const { lastFrame } = render(<SingleEpicView state={state} />);

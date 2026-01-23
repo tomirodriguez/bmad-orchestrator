@@ -67,7 +67,7 @@ export function AllEpicsView({ state }: AllEpicsViewProps) {
 				totalStories={totalStoriesAll}
 				currentPhase={state.currentPhase}
 				totalCostUsd={state.totalCostUsd}
-				durationMs={state.durationMs}
+				durationMs={state.elapsedMs}
 			/>
 		</Box>
 	);

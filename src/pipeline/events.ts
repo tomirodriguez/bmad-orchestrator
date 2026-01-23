@@ -25,10 +25,13 @@ export type PipelineEvent =
 			type: "pipeline:start";
 			epicNumber: number | null;
 			totalStories: number;
+			/** Stories already completed before pipeline started */
+			storiesCompleted?: number;
 			/** Optional epic metadata for all-epics mode */
 			epics?: EpicMetadata[];
 	  }
 	| { type: "story:start"; storyKey: string; phase: Phase }
+	| { type: "story:phase-start"; storyKey: string; phase: Phase }
 	| {
 			type: "story:phase-complete";
 			storyKey: string;

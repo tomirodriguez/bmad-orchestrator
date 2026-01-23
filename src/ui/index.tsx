@@ -26,12 +26,18 @@ interface TUIWrapperProps {
 }
 
 /**
+ * Interval for duration timer updates (milliseconds)
+ */
+const TICK_INTERVAL_MS = 1000;
+
+/**
  * Wrapper component that manages pipeline lifecycle and state.
  * This component handles:
  * - State management via useReducer
  * - Event handler creation for pipeline observation
  * - Controller creation for pause/resume
  * - Pipeline execution on mount
+ * - Real-time duration timer updates
  */
 function TUIWrapper({ config, onComplete }: TUIWrapperProps) {
 	const [state, dispatch] = useReducer(pipelineReducer, createInitialState());
@@ -41,6 +47,22 @@ function TUIWrapper({ config, onComplete }: TUIWrapperProps) {
 		eventHandler,
 		verbose: config.verbose,
 	});
+
+	// Timer effect for real-time duration updates
+	useEffect(() => {
+		// Only run timer when pipeline is active (started and not complete)
+		if (state.startedAt === null || state.isComplete) {
+			return;
+		}
+
+		const intervalId = setInterval(() => {
+			dispatch({ type: "TICK", now: Date.now() });
+		}, TICK_INTERVAL_MS);
+
+		return () => {
+			clearInterval(intervalId);
+		};
+	}, [state.startedAt, state.isComplete]);
 
 	// Store refs to avoid stale closures in useEffect
 	const configRef = useRef(config);
