@@ -1,8 +1,14 @@
+import path from "node:path";
 import YAML from "yaml";
 import { OrchestratorError } from "@/errors";
 import { log } from "@/logger";
-import type { PipelineConfig } from "./schema";
-import { PipelineConfigSchema } from "./schema";
+import type { ConfigFile, PipelineConfig } from "./schema";
+import { DEFAULT_CONFIG_FILE, parseConfigFile, PipelineConfigSchema } from "./schema";
+
+/**
+ * Config file name for the orchestrator
+ */
+export const CONFIG_FILE_NAME = "bmad-orchestrator.config.json";
 
 /**
  * Default configuration values
@@ -94,4 +100,56 @@ export async function loadConfig(
 	);
 
 	return result.data;
+}
+
+/**
+ * Loads config from bmad-orchestrator.config.json in the current working directory.
+ * Returns defaults if file doesn't exist.
+ *
+ * @param verbose - Whether to output debug logs
+ * @param cwd - Function to get current working directory (defaults to process.cwd)
+ * @returns Validated ConfigFile with defaults applied for missing fields
+ * @throws OrchestratorError with code CONFIG_PARSE_ERROR if JSON is invalid
+ * @throws OrchestratorError with code CONFIG_INVALID if schema validation fails
+ */
+export async function loadConfigFile(
+	verbose = false,
+	cwd: () => string = process.cwd,
+): Promise<ConfigFile> {
+	const configPath = path.join(cwd(), CONFIG_FILE_NAME);
+	const file = Bun.file(configPath);
+	const exists = await file.exists();
+
+	if (!exists) {
+		log.debug("No config file found, using defaults", verbose);
+		return DEFAULT_CONFIG_FILE;
+	}
+
+	log.debug(`Loading config from ${CONFIG_FILE_NAME}`, verbose);
+
+	const content = await file.text();
+	let rawConfig: unknown;
+
+	try {
+		rawConfig = JSON.parse(content);
+	} catch (parseError) {
+		throw new OrchestratorError(
+			"CONFIG_PARSE_ERROR",
+			"Failed to parse config file: invalid JSON",
+			{
+				path: configPath,
+				error:
+					parseError instanceof Error ? parseError.message : String(parseError),
+			},
+		);
+	}
+
+	const config = parseConfigFile(rawConfig);
+
+	log.debug(
+		`Config: epic=${config.epic}, fromStory=${config.fromStory}, verbose=${config.verbose}, onError=${config.onError}, autoCommit=${config.autoCommit}, resume=${config.resume}`,
+		verbose,
+	);
+
+	return config;
 }
