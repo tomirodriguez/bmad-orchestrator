@@ -1,6 +1,6 @@
 # Story 7.2: BMAD Agent Definitions
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -26,78 +26,78 @@ So that **the SDK can invoke specialized subagents programmatically**.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Create agent types and constants (AC: #1, #2)
-  - [ ] Create `src/sdk/agents.ts` file
-  - [ ] Define `AgentDefinition` interface with fields: name, description, promptPath, tools, model
-  - [ ] Define `BMAD_AGENT_NAMES` constant array: `['analyst', 'architect', 'pm', 'dev', 'sm', 'ux-designer', 'tea', 'tech-writer']`
-  - [ ] Define `BmadAgentName` type from `BMAD_AGENT_NAMES`
-  - [ ] Define `AgentTools` type for allowed tools per agent
-  - [ ] Add `isValidAgentName(name: string)` type guard function
+- [x] Task 1: Create agent types and constants (AC: #1, #2)
+  - [x] Create `src/sdk/agents.ts` file
+  - [x] Define `AgentDefinition` interface with fields: name, description, promptPath, tools, model
+  - [x] Define `BMAD_AGENT_NAMES` constant array: `['analyst', 'architect', 'pm', 'dev', 'sm', 'ux-designer', 'tea', 'tech-writer']`
+  - [x] Define `BmadAgentName` type from `BMAD_AGENT_NAMES`
+  - [x] Define `AgentTools` type for allowed tools per agent
+  - [x] Add `isValidAgentName(name: string)` type guard function
 
-- [ ] Task 2: Define tool sets per agent role (AC: #4)
-  - [ ] Create `ANALYST_TOOLS` array: `['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Skill']`
-  - [ ] Create `ARCHITECT_TOOLS` array: `['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Skill']`
-  - [ ] Create `PM_TOOLS` array: `['Read', 'Glob', 'Grep', 'Skill', 'Write', 'Edit']`
-  - [ ] Create `DEV_TOOLS` array: `['Read', 'Write', 'Edit', 'Bash', 'Glob', 'Grep', 'Skill']`
-  - [ ] Create `SM_TOOLS` array: `['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill']`
-  - [ ] Create `UX_DESIGNER_TOOLS` array: `['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Skill', 'Write']`
-  - [ ] Create `TEA_TOOLS` array: `['Read', 'Write', 'Edit', 'Bash', 'Glob', 'Grep', 'Skill']`
-  - [ ] Create `TECH_WRITER_TOOLS` array: `['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill']`
-  - [ ] Create `AGENT_TOOLS_MAP` mapping agent names to tool arrays
+- [x] Task 2: Define tool sets per agent role (AC: #4)
+  - [x] Create `ANALYST_TOOLS` array: `['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Skill']`
+  - [x] Create `ARCHITECT_TOOLS` array: `['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Skill']`
+  - [x] Create `PM_TOOLS` array: `['Read', 'Glob', 'Grep', 'Skill', 'Write', 'Edit']`
+  - [x] Create `DEV_TOOLS` array: `['Read', 'Write', 'Edit', 'Bash', 'Glob', 'Grep', 'Skill']`
+  - [x] Create `SM_TOOLS` array: `['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill']`
+  - [x] Create `UX_DESIGNER_TOOLS` array: `['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Skill', 'Write']`
+  - [x] Create `TEA_TOOLS` array: `['Read', 'Write', 'Edit', 'Bash', 'Glob', 'Grep', 'Skill']`
+  - [x] Create `TECH_WRITER_TOOLS` array: `['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill']`
+  - [x] Create `AGENT_TOOLS_MAP` mapping agent names to tool arrays
 
-- [ ] Task 3: Create agent definitions registry (AC: #1, #2)
-  - [ ] Create `createAgentDefinition(name, description, tools)` helper function
-  - [ ] Define `BMAD_AGENT_DEFINITIONS` constant object with all 8 agents
-  - [ ] Each entry: `{ name, description, promptPath, tools, model: 'default' }`
-  - [ ] Export `bmadAgents` as alias for `BMAD_AGENT_DEFINITIONS`
+- [x] Task 3: Create agent definitions registry (AC: #1, #2)
+  - [x] Create `createAgentDefinition(name, description, tools)` helper function
+  - [x] Define `BMAD_AGENT_DEFINITIONS` constant object with all 8 agents
+  - [x] Each entry: `{ name, description, promptPath, tools, model: 'default' }`
+  - [x] Export `bmadAgents` as alias for `BMAD_AGENT_DEFINITIONS`
 
-- [ ] Task 4: Implement loadAgentDefinition function (AC: #3, #5, #7)
-  - [ ] Implement `loadAgentDefinition(agentName: string, options?: LoadOptions)` function
-  - [ ] Validate agentName using `isValidAgentName()` type guard
-  - [ ] Throw `OrchestratorError('INVALID_AGENT_NAME', ...)` for invalid names
-  - [ ] Construct path: `_bmad/bmm/agents/${agentName}.md`
-  - [ ] Read agent file using `Bun.file().text()`
-  - [ ] Add `log.debug()` for loading in verbose mode
-  - [ ] Return complete `AgentDefinition` with prompt content
+- [x] Task 4: Implement loadAgentDefinition function (AC: #3, #5, #7)
+  - [x] Implement `loadAgentDefinition(agentName: string, options?: LoadOptions)` function
+  - [x] Validate agentName using `isValidAgentName()` type guard
+  - [x] Throw `OrchestratorError('INVALID_AGENT_NAME', ...)` for invalid names
+  - [x] Construct path: `_bmad/bmm/agents/${agentName}.md`
+  - [x] Read agent file using `Bun.file().text()`
+  - [x] Add `log.debug()` for loading in verbose mode
+  - [x] Return complete `AgentDefinition` with prompt content
 
-- [ ] Task 5: Implement getAgentDefinition convenience function (AC: #1, #6)
-  - [ ] Create `getAgentDefinition(agentName: BmadAgentName)` function
-  - [ ] Return pre-built definition from `BMAD_AGENT_DEFINITIONS`
-  - [ ] No file reading - uses static registry
-  - [ ] For dynamic prompt loading, use `loadAgentDefinition()`
+- [x] Task 5: Implement getAgentDefinition convenience function (AC: #1, #6)
+  - [x] Create `getAgentDefinition(agentName: BmadAgentName)` function
+  - [x] Return pre-built definition from `BMAD_AGENT_DEFINITIONS`
+  - [x] No file reading - uses static registry
+  - [x] For dynamic prompt loading, use `loadAgentDefinition()`
 
-- [ ] Task 6: Implement listAgents function (AC: #1)
-  - [ ] Create `listAgents()` function returning array of agent summaries
-  - [ ] Return `{ name, description }[]` for all agents
-  - [ ] Useful for CLI help and introspection
+- [x] Task 6: Implement listAgents function (AC: #1)
+  - [x] Create `listAgents()` function returning array of agent summaries
+  - [x] Return `{ name, description }[]` for all agents
+  - [x] Useful for CLI help and introspection
 
-- [ ] Task 7: Add new error code (AC: #7)
-  - [ ] Add `INVALID_AGENT_NAME` to `ErrorCode` type in `src/errors.ts`
-  - [ ] Verify all existing error codes still work
+- [x] Task 7: Add new error code (AC: #7)
+  - [x] Add `INVALID_AGENT_NAME` to `ErrorCode` type in `src/errors.ts`
+  - [x] Verify all existing error codes still work
 
-- [ ] Task 8: Create unit tests (All ACs)
-  - [ ] Create `__tests__/sdk/agents.test.ts`
-  - [ ] Test `BMAD_AGENT_NAMES` contains expected 8 agents
-  - [ ] Test `isValidAgentName()` returns true for valid names
-  - [ ] Test `isValidAgentName()` returns false for invalid names
-  - [ ] Test `getAgentDefinition()` returns correct definition for each agent
-  - [ ] Test `loadAgentDefinition()` throws `INVALID_AGENT_NAME` for invalid names
-  - [ ] Test `loadAgentDefinition()` reads file and returns definition (mock file read)
-  - [ ] Test `listAgents()` returns all 8 agents
-  - [ ] Test each agent has appropriate tools for their role
-  - [ ] Test `bmadAgents` export matches `BMAD_AGENT_DEFINITIONS`
+- [x] Task 8: Create unit tests (All ACs)
+  - [x] Create `__tests__/sdk/agents.test.ts`
+  - [x] Test `BMAD_AGENT_NAMES` contains expected 8 agents
+  - [x] Test `isValidAgentName()` returns true for valid names
+  - [x] Test `isValidAgentName()` returns false for invalid names
+  - [x] Test `getAgentDefinition()` returns correct definition for each agent
+  - [x] Test `loadAgentDefinition()` throws `INVALID_AGENT_NAME` for invalid names
+  - [x] Test `loadAgentDefinition()` reads file and returns definition (mock file read)
+  - [x] Test `listAgents()` returns all 8 agents
+  - [x] Test each agent has appropriate tools for their role
+  - [x] Test `bmadAgents` export matches `BMAD_AGENT_DEFINITIONS`
 
-- [ ] Task 9: Integration test with orchestrator (AC: #6)
-  - [ ] Add integration test in `__tests__/sdk/agents.integration.test.ts`
-  - [ ] Test that `orchestrator.executeWithAgent()` can use agent definitions
-  - [ ] Verify agent prompt path is correctly formatted
+- [x] Task 9: Integration test with orchestrator (AC: #6)
+  - [x] Add integration test in `__tests__/sdk/agents.integration.test.ts`
+  - [x] Test that `orchestrator.executeWithAgent()` can use agent definitions
+  - [x] Verify agent prompt path is correctly formatted
 
-- [ ] Task 10: Verification (All ACs)
-  - [ ] Run `bun run typecheck` - must pass
-  - [ ] Run `bun test` - all tests must pass
-  - [ ] Verify no `as` type casting used
-  - [ ] Verify no `!` non-null assertions used
-  - [ ] Verify all imports use `@/` path alias
+- [x] Task 10: Verification (All ACs)
+  - [x] Run `bun run typecheck` - must pass
+  - [x] Run `bun test` - all tests must pass
+  - [x] Verify no `as` type casting used
+  - [x] Verify no `!` non-null assertions used
+  - [x] Verify all imports use `@/` path alias
 
 ## Dev Notes
 
@@ -710,11 +710,28 @@ Before marking complete, verify:
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### Debug Log References
 
+N/A - No issues encountered
+
 ### Completion Notes List
 
+- Created `src/sdk/agents.ts` with all 8 BMAD agent definitions
+- Implemented types: `BmadAgentName`, `AgentDefinition`, `AgentModel`, `LoadAgentOptions`, `LoadedAgentDefinition`
+- Implemented functions: `isValidAgentName()`, `getAgentDefinition()`, `loadAgentDefinition()`, `listAgents()`, `getAgentTools()`
+- Added `INVALID_AGENT_NAME` error code to `src/errors.ts`
+- Created 37 unit tests in `__tests__/sdk/agents.test.ts`
+- Created 15 integration tests in `__tests__/sdk/agents.integration.test.ts`
+- All 221 SDK tests pass, typecheck passes
+- No `as` type casting, no `!` non-null assertions, all imports use `@/` alias
+- Tool assignments per agent role follow specification (analyst/architect: research-only, dev/tea: full implementation, sm/pm/tech-writer: no Bash)
+
 ### File List
+
+- `src/sdk/agents.ts` (NEW) - BMAD agent definitions module
+- `src/errors.ts` (MODIFIED) - Added INVALID_AGENT_NAME error code
+- `__tests__/sdk/agents.test.ts` (NEW) - Unit tests (37 tests)
+- `__tests__/sdk/agents.integration.test.ts` (NEW) - Integration tests (15 tests)
 

@@ -5,16 +5,16 @@
  * Enables workflow and agent skills to be invoked programmatically.
  */
 
-import { log } from '@/logger'
-import { OrchestratorError } from '@/errors'
-import { executeQuery, type QueryResult } from '@/sdk/query'
+import { OrchestratorError } from "@/errors";
+import { log } from "@/logger";
+import { executeQuery, type QueryResult } from "@/sdk/query";
 import {
-  type SDKQueryOptions,
-  type SDKMessage,
-  type SDKContentBlock,
-  type ExecutionMetrics,
-  isAssistantMessage,
-} from '@/sdk/types'
+	type ExecutionMetrics,
+	isAssistantMessage,
+	type SDKContentBlock,
+	type SDKMessage,
+	type SDKQueryOptions,
+} from "@/sdk/types";
 
 /**
  * Skill tool use content block
@@ -23,13 +23,13 @@ import {
  * Used when Claude invokes a BMAD skill.
  */
 export interface SDKSkillToolUse {
-  type: 'tool_use'
-  name: 'Skill'
-  input: {
-    skill: string
-    args?: string
-  }
-  id: string
+	type: "tool_use";
+	name: "Skill";
+	input: {
+		skill: string;
+		args?: string;
+	};
+	id: string;
 }
 
 /**
@@ -38,26 +38,28 @@ export interface SDKSkillToolUse {
  * @param block - Content block from an assistant message
  * @returns True if the block is a Skill tool use
  */
-export function isSkillToolUse(block: SDKContentBlock): block is SDKSkillToolUse {
-  return block.type === 'tool_use' && block.name === 'Skill'
+export function isSkillToolUse(
+	block: SDKContentBlock,
+): block is SDKSkillToolUse {
+	return block.type === "tool_use" && block.name === "Skill";
 }
 
 /**
  * Result of a skill execution
  */
 export interface SkillExecutionResult {
-  /** The skill path that was invoked */
-  skillPath: string
-  /** Whether the skill executed successfully */
-  success: boolean
-  /** Skill output (from assistant messages after tool use) */
-  output: string
-  /** All messages from the execution */
-  messages: SDKMessage[]
-  /** Execution metrics */
-  metrics: ExecutionMetrics
-  /** Session ID */
-  sessionId: string
+	/** The skill path that was invoked */
+	skillPath: string;
+	/** Whether the skill executed successfully */
+	success: boolean;
+	/** Skill output (from assistant messages after tool use) */
+	output: string;
+	/** All messages from the execution */
+	messages: SDKMessage[];
+	/** Execution metrics */
+	metrics: ExecutionMetrics;
+	/** Session ID */
+	sessionId: string;
 }
 
 /**
@@ -70,11 +72,11 @@ export interface SkillExecutionResult {
  * - Include partial messages for streaming
  */
 export const BMAD_SKILLS_OPTIONS: Partial<SDKQueryOptions> = {
-  settingSources: ['project'],
-  cwd: process.cwd(),
-  allowedTools: ['Skill'],
-  includePartialMessages: true,
-}
+	settingSources: ["project"],
+	cwd: process.cwd(),
+	allowedTools: ["Skill"],
+	includePartialMessages: true,
+};
 
 /**
  * Get SDK options configured for BMAD skills
@@ -92,32 +94,32 @@ export const BMAD_SKILLS_OPTIONS: Partial<SDKQueryOptions> = {
  * ```
  */
 export function getSkillsOptions(
-  overrides?: Partial<SDKQueryOptions>
+	overrides?: Partial<SDKQueryOptions>,
 ): Partial<SDKQueryOptions> {
-  const baseOptions = { ...BMAD_SKILLS_OPTIONS }
+	const baseOptions = { ...BMAD_SKILLS_OPTIONS };
 
-  if (overrides) {
-    // Merge allowedTools arrays if both present, removing duplicates
-    let mergedAllowedTools: string[] | undefined
-    if (overrides.allowedTools && baseOptions.allowedTools) {
-      const combined = new Set([
-        ...baseOptions.allowedTools,
-        ...overrides.allowedTools,
-      ])
-      mergedAllowedTools = [...combined]
-    }
+	if (overrides) {
+		// Merge allowedTools arrays if both present, removing duplicates
+		let mergedAllowedTools: string[] | undefined;
+		if (overrides.allowedTools && baseOptions.allowedTools) {
+			const combined = new Set([
+				...baseOptions.allowedTools,
+				...overrides.allowedTools,
+			]);
+			mergedAllowedTools = [...combined];
+		}
 
-    const result = { ...baseOptions, ...overrides }
+		const result = { ...baseOptions, ...overrides };
 
-    // Restore merged allowedTools if we did the merge
-    if (mergedAllowedTools) {
-      result.allowedTools = mergedAllowedTools
-    }
+		// Restore merged allowedTools if we did the merge
+		if (mergedAllowedTools) {
+			result.allowedTools = mergedAllowedTools;
+		}
 
-    return result
-  }
+		return result;
+	}
 
-  return baseOptions
+	return baseOptions;
 }
 
 /**
@@ -143,84 +145,92 @@ export function getSkillsOptions(
  * ```
  */
 export async function executeSkill(
-  skillPath: string,
-  args?: string,
-  options?: Partial<SDKQueryOptions>
+	skillPath: string,
+	args?: string,
+	options?: Partial<SDKQueryOptions>,
 ): Promise<SkillExecutionResult> {
-  const verbose = options?.verbose ?? false
+	const verbose = options?.verbose ?? false;
 
-  // Build the prompt to invoke the skill
-  const prompt = args ? `${skillPath} ${args}` : skillPath
+	// Build the prompt to invoke the skill
+	const prompt = args ? `${skillPath} ${args}` : skillPath;
 
-  log.info(`Invoking BMAD skill: ${skillPath}`)
-  log.debug(`Skill prompt: ${prompt}`, verbose)
+	log.info(`Invoking BMAD skill: ${skillPath}`);
+	log.debug(`Skill prompt: ${prompt}`, verbose);
 
-  const mergedOptions = getSkillsOptions(options)
+	const mergedOptions = getSkillsOptions(options);
 
-  const messages: SDKMessage[] = []
-  let sessionId = ''
-  let metrics: ExecutionMetrics = {
-    sessionId: '',
-    startTime: new Date(),
-    toolCalls: [],
-    errors: [],
-    totalCostUsd: 0,
-    tokenUsage: { input: 0, output: 0 },
-  }
-  let output = ''
+	const messages: SDKMessage[] = [];
+	let sessionId = "";
+	let metrics: ExecutionMetrics = {
+		sessionId: "",
+		startTime: new Date(),
+		toolCalls: [],
+		errors: [],
+		totalCostUsd: 0,
+		tokenUsage: { input: 0, output: 0 },
+	};
+	let output = "";
 
-  try {
-    const generator = executeQuery(prompt, mergedOptions)
-    let result: IteratorResult<SDKMessage, QueryResult>
+	try {
+		const generator = executeQuery(prompt, mergedOptions);
+		let result: IteratorResult<SDKMessage, QueryResult>;
 
-    do {
-      result = await generator.next()
+		do {
+			result = await generator.next();
 
-      if (!result.done) {
-        const message = result.value
-        messages.push(message)
+			if (!result.done) {
+				const message = result.value;
+				messages.push(message);
 
-        // Detect skill tool use and text output in assistant messages
-        if (isAssistantMessage(message)) {
-          for (const block of message.message.content) {
-            if (isSkillToolUse(block)) {
-              log.debug(`Skill tool use detected: ${block.input.skill}`, verbose)
-            } else if (block.type === 'text' && block.text) {
-              // Capture text output from assistant
-              output += block.text
-            }
-          }
-        }
-      }
-    } while (!result.done)
+				// Detect skill tool use and text output in assistant messages
+				if (isAssistantMessage(message)) {
+					for (const block of message.message.content) {
+						if (isSkillToolUse(block)) {
+							log.debug(
+								`Skill tool use detected: ${block.input.skill}`,
+								verbose,
+							);
+						} else if (block.type === "text" && block.text) {
+							// Capture text output from assistant
+							output += block.text;
+						}
+					}
+				}
+			}
+		} while (!result.done);
 
-    // Extract final values from query result
-    sessionId = result.value.sessionId
-    metrics = result.value.metrics
+		// Extract final values from query result
+		sessionId = result.value.sessionId;
+		metrics = result.value.metrics;
 
-    log.info(`BMAD skill completed: ${skillPath}`)
+		log.info(`BMAD skill completed: ${skillPath}`);
 
-    return {
-      skillPath,
-      success: true,
-      output: output.trim(),
-      messages,
-      metrics,
-      sessionId,
-    }
-  } catch (error) {
-    if (error instanceof OrchestratorError) {
-      log.error(`Skill execution failed: ${error.message}`)
-      throw error
-    }
+		return {
+			skillPath,
+			success: true,
+			output: output.trim(),
+			messages,
+			metrics,
+			sessionId,
+		};
+	} catch (error) {
+		if (error instanceof OrchestratorError) {
+			log.error(`Skill execution failed: ${error.message}`);
+			throw error;
+		}
 
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-    log.error(`Skill execution failed: ${errorMessage}`)
-    throw new OrchestratorError('SDK_QUERY_FAILED', `Skill execution failed: ${errorMessage}`, {
-      skillPath,
-      args,
-    })
-  }
+		const errorMessage =
+			error instanceof Error ? error.message : "Unknown error";
+		log.error(`Skill execution failed: ${errorMessage}`);
+		throw new OrchestratorError(
+			"SDK_QUERY_FAILED",
+			`Skill execution failed: ${errorMessage}`,
+			{
+				skillPath,
+				args,
+			},
+		);
+	}
 }
 
 /**
@@ -234,17 +244,17 @@ export async function executeSkill(
  * @returns True if skill can be invoked
  */
 export async function validateSkillCompatibility(
-  skillPath: string,
-  options?: Partial<SDKQueryOptions>
+	skillPath: string,
+	options?: Partial<SDKQueryOptions>,
 ): Promise<boolean> {
-  try {
-    const result = await executeSkill(skillPath, undefined, {
-      ...options,
-      maxTurns: 1, // Limit turns for validation
-    })
+	try {
+		const result = await executeSkill(skillPath, undefined, {
+			...options,
+			maxTurns: 1, // Limit turns for validation
+		});
 
-    return result.success
-  } catch {
-    return false
-  }
+		return result.success;
+	} catch {
+		return false;
+	}
 }
