@@ -2184,8 +2184,6 @@ describe("pipeline/orchestrator", () => {
 					"story:phase-complete", // dev-story complete
 					"story:phase-start", // code-review start
 					"story:phase-complete", // code-review complete
-					"story:phase-complete", // dev-story
-					"story:phase-complete", // code-review
 					"story:complete",
 					"pipeline:complete",
 				]);
@@ -2263,9 +2261,9 @@ describe("pipeline/orchestrator", () => {
 
 				await runPipeline(1, { eventHandler: handler });
 
-				// Should have: 1 pipeline:start + 2x(story:start + 3 phase:complete + story:complete) + 1 pipeline:complete
-				// = 1 + 2*(1+3+1) + 1 = 1 + 10 + 1 = 12
-				expect(events).toHaveLength(12);
+				// Should have: 1 pipeline:start + 2x(story:start + 3 phase:start + 3 phase:complete + story:complete) + 1 pipeline:complete
+				// = 1 + 2*(1+3+3+1) + 1 = 1 + 16 + 1 = 18
+				expect(events).toHaveLength(18);
 
 				const storyStartEvents = events.filter((e) => e.type === "story:start");
 				expect(storyStartEvents).toHaveLength(2);
