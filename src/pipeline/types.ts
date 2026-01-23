@@ -1,3 +1,5 @@
+import type { ExecutionMetrics } from "@/sdk/types";
+
 /**
  * Pipeline phases in execution order
  */
@@ -20,6 +22,8 @@ export interface PhaseResult {
 	output: string;
 	/** Duration in milliseconds (optional) */
 	durationMs?: number;
+	/** Execution metrics (SDK mode only) */
+	metrics?: ExecutionMetrics;
 }
 
 /**
@@ -32,6 +36,8 @@ export interface PhaseOptions {
 	cwd?: string;
 	/** Path to the story file (for dev-story and code-review) */
 	storyFilePath?: string;
+	/** Override SDK mode detection (for testing) */
+	forceSDKMode?: boolean;
 }
 
 /**
