@@ -47,11 +47,11 @@ So that **I can start building SDK-based orchestration**.
   - [x] Verify no `as` type casting used
   - [x] Verify no `!` non-null assertions used
 
-- [ ] Task 5: Verify existing code still works (AC: #6)
-  - [ ] Run `bun test` - all existing tests must pass
-  - [ ] Run `bun run src/cli.ts --help` - CLI must work
-  - [ ] Run `bun run src/cli.ts --version` - version must display
-  - [ ] Verify no regressions in existing functionality
+- [x] Task 5: Verify existing code still works (AC: #6)
+  - [x] Run `bun test` - all existing tests must pass
+  - [x] Run `bun run src/cli.ts --help` - CLI must work
+  - [x] Run `bun run src/cli.ts --version` - version must display
+  - [x] Verify no regressions in existing functionality
 
 - [ ] Task 6: Add basic SDK integration test (AC: #1, #5)
   - [ ] Create `__tests__/sdk/types.test.ts`
