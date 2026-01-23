@@ -48,6 +48,15 @@ function createTimeoutPromise(
 /**
  * Executes Claude Code with the given prompt
  *
+ * @deprecated CLI mode is deprecated and will be removed in v2.0.0.
+ * Use SDK executor (BMAD_USE_SDK=true) instead for enhanced features:
+ * - Real-time streaming
+ * - Cost tracking
+ * - Session IDs
+ * - Detailed error context
+ *
+ * @see src/executor/sdk-executor.ts for the replacement
+ *
  * @param prompt - The prompt to send to Claude Code
  * @param options - Execution options
  * @returns Promise resolving to execution result
