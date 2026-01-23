@@ -1,90 +1,12 @@
-import { beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { log } from "@/logger";
-import type { SprintStatus } from "@/sprint/types";
+import { createBmadMcpServer, BMAD_MCP_TOOL_NAMES } from "@/sdk/mcp-tools";
 
 // ============================================================================
-// Test Fixtures
-// ============================================================================
-
-function createMockSprintStatus(): SprintStatus {
-	return {
-		generated: "2026-01-23",
-		project: "test-project",
-		tracking_system: "file-system",
-		story_location: "_bmad-output/implementation-artifacts",
-		development_status: {
-			"epic-7": "in-progress",
-			"7-3-metrics-cost-tracking": "done",
-			"7-4-custom-mcp-tools": "backlog",
-			"7-5-feature-flag": "backlog",
-		},
-	};
-}
-
-// ============================================================================
-// Mocks
-// ============================================================================
-
-let mockSprintStatus = createMockSprintStatus();
-
-// Mock sprint modules
-mock.module("@/sprint/status-manager", () => ({
-	readSprintStatus: async () => mockSprintStatus,
-	updateStoryStatus: async (
-		storyKey: string,
-		newStatus: string,
-		_verbose: boolean,
-	) => {
-		// Update mock status
-		mockSprintStatus.development_status[storyKey] = newStatus;
-	},
-}));
-
-mock.module("@/sprint/story-selector", () => ({
-	getNextStory: (status: SprintStatus, epicNumber: number) => {
-		// Find first backlog story in the epic
-		for (const [key, storyStatus] of Object.entries(
-			status.development_status,
-		)) {
-			const match = key.match(/^(\d+)-(\d+)-(.+)$/);
-			if (!match) continue;
-			const [, epicStr, storyStr, title] = match;
-			const storyEpicNumber = parseInt(epicStr ?? "0", 10);
-			if (storyEpicNumber !== epicNumber) continue;
-			if (storyStatus !== "backlog") continue;
-
-			return {
-				key,
-				epicNumber: storyEpicNumber,
-				storyNumber: parseInt(storyStr ?? "0", 10),
-				title,
-				status: storyStatus,
-			};
-		}
-		return null;
-	},
-}));
-
-mock.module("@/progress/progress-manager", () => ({
-	saveProgress: async (_state: unknown) => {
-		// Mock implementation
-	},
-}));
-
-// Import after mocking
-const { createBmadMcpServer, BMAD_MCP_TOOL_NAMES } = await import(
-	"@/sdk/mcp-tools"
-);
-
-// ============================================================================
-// Tests
+// Tests - No module mocking to avoid affecting other test files
 // ============================================================================
 
 describe("createBmadMcpServer (AC #1, #6)", () => {
-	beforeEach(() => {
-		mockSprintStatus = createMockSprintStatus();
-	});
-
 	test("returns valid MCP server object", () => {
 		const server = createBmadMcpServer();
 
@@ -99,6 +21,7 @@ describe("createBmadMcpServer (AC #1, #6)", () => {
 		createBmadMcpServer();
 
 		expect(infoSpy).toHaveBeenCalledWith("MCP server initialized: bmad-tools");
+		infoSpy.mockRestore();
 	});
 
 	test("logs verbose details when enabled", () => {
@@ -109,6 +32,7 @@ describe("createBmadMcpServer (AC #1, #6)", () => {
 			(call) => typeof call[0] === "string" && call[0].includes("version:"),
 		);
 		expect(versionCall).toBeDefined();
+		debugSpy.mockRestore();
 	});
 
 	test("accepts configuration options", () => {
@@ -171,6 +95,7 @@ describe("BmadMcpServerConfig", () => {
 		// Should have called debug with verbose=true
 		const verboseCall = debugSpy.mock.calls.find((call) => call[1] === true);
 		expect(verboseCall).toBeDefined();
+		debugSpy.mockRestore();
 	});
 
 	test("sprintStatusPath option is accepted", () => {
@@ -184,10 +109,9 @@ describe("BmadMcpServerConfig", () => {
 });
 
 describe("Input validation schemas (AC #5)", () => {
-	test("update_sprint_status validates storyKey format", async () => {
+	test("update_sprint_status validates storyKey format", () => {
 		// Valid key format: epicNum-storyNum-title
 		// Invalid formats should fail Zod validation
-
 		// This test verifies the schema exists and is enforced
 		// by checking the exported constants and structure
 		expect(BMAD_MCP_TOOL_NAMES).toContain(
@@ -195,12 +119,12 @@ describe("Input validation schemas (AC #5)", () => {
 		);
 	});
 
-	test("get_next_story validates epicNumber is positive", async () => {
+	test("get_next_story validates epicNumber is positive", () => {
 		// The schema requires z.number().int().positive()
 		expect(BMAD_MCP_TOOL_NAMES).toContain("mcp__bmad-tools__get_next_story");
 	});
 
-	test("save_progress validates phase enum", async () => {
+	test("save_progress validates phase enum", () => {
 		// The schema uses z.enum(['create-story', 'dev-story', 'code-review'])
 		expect(BMAD_MCP_TOOL_NAMES).toContain("mcp__bmad-tools__save_progress");
 	});
