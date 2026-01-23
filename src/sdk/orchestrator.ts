@@ -15,11 +15,8 @@ import {
 import { getSkillsOptions } from '@/sdk/skills'
 import type { SDKQueryOptions, SDKMessage, ExecutionMetrics } from '@/sdk/types'
 
-/** Maximum length for prompt snippets in logs */
+/** Maximum length for prompt snippets in logs and session history */
 const PROMPT_SNIPPET_LENGTH = 100
-
-/** Maximum length for prompt snippets in session history */
-const SESSION_PROMPT_LENGTH = 200
 
 /**
  * Configuration for the SDK Orchestrator
@@ -27,13 +24,19 @@ const SESSION_PROMPT_LENGTH = 200
 export interface OrchestratorConfig {
   /** Enable verbose debug logging */
   verbose?: boolean
-  /** Enable observability hooks (default: true) */
+  /**
+   * Enable observability hooks for metrics collection (default: true)
+   *
+   * NOTE: Hook callbacks are created and collector is available, but hooks
+   * are not yet wired to executeQuery. The collector will only contain
+   * metrics if manually populated or when query.ts adds hook support.
+   */
   enableHooks?: boolean
   /** Default options merged into every query */
   defaultOptions?: Partial<SDKQueryOptions>
   /** Working directory override */
   cwd?: string
-  /** Cost alert threshold in USD */
+  /** Cost alert threshold in USD (must be positive) */
   costAlertThreshold?: number
 }
 
@@ -105,9 +108,28 @@ export interface Orchestrator {
  */
 class SessionTracker {
   private sessions: SessionEntry[] = []
+  private sessionCounter = 0
 
-  record(entry: SessionEntry): void {
-    this.sessions.push(entry)
+  /**
+   * Generate a temporary session ID for tracking before real ID is received
+   */
+  private generateTempId(): string {
+    this.sessionCounter++
+    return `pending-${Date.now()}-${this.sessionCounter}`
+  }
+
+  /**
+   * Record a new session entry with a temporary ID
+   */
+  record(prompt: string, startTime: Date): string {
+    const tempId = this.generateTempId()
+    this.sessions.push({
+      sessionId: tempId,
+      prompt,
+      startTime,
+      success: false,
+    })
+    return tempId
   }
 
   getHistory(): SessionEntry[] {
@@ -119,10 +141,18 @@ class SessionTracker {
     return last?.sessionId
   }
 
-  updateLastSession(sessionId: string, endTime: Date, success: boolean): void {
+  /**
+   * Update the last session with final values
+   * If realSessionId is provided, it replaces the temporary ID
+   */
+  updateLastSession(realSessionId: string | undefined, endTime: Date, success: boolean): void {
     const last = this.sessions[this.sessions.length - 1]
     if (last) {
-      last.sessionId = sessionId
+      // Only update sessionId if we received a real one from the SDK
+      if (realSessionId && realSessionId.length > 0) {
+        last.sessionId = realSessionId
+      }
+      // Keep the temporary ID if no real session ID was received (error case)
       last.endTime = endTime
       last.success = success
     }
@@ -152,7 +182,15 @@ export function createOrchestrator(config?: OrchestratorConfig): Orchestrator {
   const verbose = config?.verbose ?? false
   const enableHooks = config?.enableHooks ?? true
   const cwd = config?.cwd ?? process.cwd()
+
+  // Validate cost threshold is positive if provided
   const costAlertThreshold = config?.costAlertThreshold
+  if (costAlertThreshold !== undefined && costAlertThreshold <= 0) {
+    throw new OrchestratorError(
+      'CONFIG_INVALID',
+      `costAlertThreshold must be positive, got: ${costAlertThreshold}`
+    )
+  }
 
   const sessionTracker = new SessionTracker()
 
@@ -184,14 +222,9 @@ export function createOrchestrator(config?: OrchestratorConfig): Orchestrator {
       // This will be wired up when query.ts is updated.
     }
 
-    // Start session tracking
+    // Start session tracking with temporary ID
     const startTime = new Date()
-    sessionTracker.record({
-      sessionId: '', // Will be updated when received
-      prompt: prompt.slice(0, SESSION_PROMPT_LENGTH),
-      startTime,
-      success: false,
-    })
+    sessionTracker.record(prompt.slice(0, PROMPT_SNIPPET_LENGTH), startTime)
 
     const messages: SDKMessage[] = []
     let sessionId = ''
@@ -221,17 +254,23 @@ export function createOrchestrator(config?: OrchestratorConfig): Orchestrator {
       sessionId = result.value.sessionId
       metrics = result.value.metrics
 
-      // Merge hook metrics if available
+      // Merge hook metrics if collector has data
+      // NOTE: Currently hooks aren't wired to executeQuery, so collector will be empty.
+      // This code is here for future compatibility when query.ts adds hook support.
+      // To avoid duplicates when that happens, we only merge if collector has unique data.
       if (collector) {
         const hookMetrics = collector.getMetrics()
-        metrics = {
-          ...metrics,
-          toolCalls: [...metrics.toolCalls, ...hookMetrics.toolCalls],
-          errors: [...metrics.errors, ...hookMetrics.errors],
+        // Only merge if collector actually collected data (non-empty arrays)
+        if (hookMetrics.toolCalls.length > 0 || hookMetrics.errors.length > 0) {
+          metrics = {
+            ...metrics,
+            toolCalls: [...metrics.toolCalls, ...hookMetrics.toolCalls],
+            errors: [...metrics.errors, ...hookMetrics.errors],
+          }
         }
       }
 
-      // Update session tracker
+      // Update session tracker with real session ID from SDK
       sessionTracker.updateLastSession(sessionId, new Date(), true)
 
       // Check cost threshold
@@ -241,7 +280,8 @@ export function createOrchestrator(config?: OrchestratorConfig): Orchestrator {
 
       return { messages, sessionId, metrics }
     } catch (error) {
-      sessionTracker.updateLastSession(sessionId, new Date(), false)
+      // Update session tracker - keeps temp ID if no real sessionId was received
+      sessionTracker.updateLastSession(sessionId || undefined, new Date(), false)
 
       if (error instanceof OrchestratorError) {
         throw error

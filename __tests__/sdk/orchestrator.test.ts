@@ -296,6 +296,15 @@ describe('Session Tracking (AC #6)', () => {
 
     expect(history1).not.toBe(history2) // Different references
   })
+
+  test('session history has valid sessionId (not empty)', async () => {
+    const orchestrator = createOrchestrator()
+    await orchestrator.executeFull('Query')
+
+    const history = orchestrator.getSessionHistory()
+    expect(history[0]?.sessionId).toBeTruthy()
+    expect(history[0]?.sessionId.length).toBeGreaterThan(0)
+  })
 })
 
 describe('Cost Threshold (AC #5)', () => {
@@ -349,6 +358,14 @@ describe('Cost Threshold (AC #5)', () => {
     } finally {
       log.warn = originalWarn
     }
+  })
+
+  test('throws error for zero cost threshold', () => {
+    expect(() => createOrchestrator({ costAlertThreshold: 0 })).toThrow()
+  })
+
+  test('throws error for negative cost threshold', () => {
+    expect(() => createOrchestrator({ costAlertThreshold: -1 })).toThrow()
   })
 })
 
