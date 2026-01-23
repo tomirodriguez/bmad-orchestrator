@@ -38,6 +38,14 @@ export interface PhaseOptions {
 	storyFilePath?: string;
 	/** Override SDK mode detection (for testing) */
 	forceSDKMode?: boolean;
+	/**
+	 * Previous session ID for potential context continuation.
+	 *
+	 * NOTE: The Claude Agent SDK does not currently support explicit session
+	 * continuation between separate query() calls. This field is tracked for
+	 * observability and future compatibility when SDK adds this capability.
+	 */
+	previousSessionId?: string;
 }
 
 /**
@@ -71,6 +79,42 @@ export interface StoryError {
 }
 
 /**
+ * Metrics for a single phase execution
+ */
+export interface PhaseMetrics {
+	/** The phase that was executed */
+	phase: Phase;
+	/** Session ID from SDK (if SDK mode) */
+	sessionId?: string;
+	/** Cost in USD */
+	costUsd: number;
+	/** Input tokens used */
+	tokensInput: number;
+	/** Output tokens used */
+	tokensOutput: number;
+	/** Number of tool calls made */
+	toolCalls: number;
+	/** Duration in milliseconds */
+	durationMs: number;
+}
+
+/**
+ * Cumulative metrics for entire pipeline execution
+ */
+export interface PipelineMetrics {
+	/** Total cost in USD across all phases */
+	totalCostUsd: number;
+	/** Total input tokens across all phases */
+	totalTokensInput: number;
+	/** Total output tokens across all phases */
+	totalTokensOutput: number;
+	/** Total tool calls across all phases */
+	totalToolCalls: number;
+	/** Metrics for each phase */
+	phaseMetrics: PhaseMetrics[];
+}
+
+/**
  * Result from pipeline execution
  */
 export interface PipelineResult {
@@ -84,4 +128,6 @@ export interface PipelineResult {
 	durationMs: number;
 	/** Whether the epic is complete (all stories done) */
 	epicComplete?: boolean;
+	/** Pipeline metrics (SDK mode only) */
+	metrics?: PipelineMetrics;
 }

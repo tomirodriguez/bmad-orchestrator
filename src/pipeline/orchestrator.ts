@@ -20,9 +20,12 @@ import type { SprintStatus, Story } from "@/sprint/types";
 import { executeCodeReview } from "./code-review";
 import { executeCreateStory } from "./create-story";
 import { executeDevStory } from "./dev-story";
+import { createPipelineMetricsAccumulator } from "./metrics-accumulator";
+import type { PipelineMetricsAccumulator } from "./metrics-accumulator";
 import type {
 	Phase,
 	PhaseOptions,
+	PhaseResult,
 	PipelineOptions,
 	PipelineResult,
 	StoryError,
@@ -138,23 +141,20 @@ function getPhaseLabel(phase: Phase): string {
 }
 
 /**
- * Executes a phase based on its type
+ * Executes a phase based on its type and returns the result
  */
 async function executePhase(
 	phase: Phase,
 	storyKey: string,
 	options: PhaseOptions,
-): Promise<void> {
+): Promise<PhaseResult> {
 	switch (phase) {
 		case "create-story":
-			await executeCreateStory(storyKey, options);
-			break;
+			return executeCreateStory(storyKey, options);
 		case "dev-story":
-			await executeDevStory(storyKey, options);
-			break;
+			return executeDevStory(storyKey, options);
 		case "code-review":
-			await executeCodeReview(storyKey, options);
-			break;
+			return executeCodeReview(storyKey, options);
 	}
 }
 
@@ -162,17 +162,16 @@ async function executePhase(
  * Executes a phase with retry logic
  */
 async function executePhaseWithRetry(
-	phaseFn: () => Promise<unknown>,
+	phaseFn: () => Promise<PhaseResult>,
 	storyKey: string,
 	phase: Phase,
 	verbose: boolean,
-): Promise<void> {
+): Promise<PhaseResult> {
 	let lastError: Error | null = null;
 
 	for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
 		try {
-			await phaseFn();
-			return; // Success
+			return await phaseFn();
 		} catch (error) {
 			lastError = error instanceof Error ? error : new Error(String(error));
 
@@ -187,10 +186,8 @@ async function executePhaseWithRetry(
 		}
 	}
 
-	// All retries exhausted
-	if (lastError) {
-		throw lastError;
-	}
+	// All retries exhausted - throw the last error
+	throw lastError ?? new Error(`Phase ${phase} failed after ${MAX_RETRIES} retries`);
 }
 
 /**
@@ -202,6 +199,7 @@ async function executePhaseWithRetry(
  * @param startFromPhase - Phase to start from (for resume)
  * @param currentStoriesCompleted - Count of stories completed so far
  * @param useRetry - Whether to use retry logic
+ * @param metricsAccumulator - Accumulator for collecting phase metrics
  */
 async function processStory(
 	storyKey: string,
@@ -210,6 +208,7 @@ async function processStory(
 	startFromPhase: Phase | null,
 	currentStoriesCompleted: number,
 	useRetry: boolean,
+	metricsAccumulator: PipelineMetricsAccumulator,
 ): Promise<void> {
 	const { verbose = false } = options;
 
@@ -222,6 +221,10 @@ async function processStory(
 			verbose,
 		);
 	}
+
+	// Track session ID across phases within same story for observability
+	// Note: SDK does not currently support session continuation between query() calls
+	let lastSessionId: string | undefined;
 
 	for (let i = startIndex; i < PHASES.length; i++) {
 		const phase = PHASES[i];
@@ -239,15 +242,51 @@ async function processStory(
 
 		log.info(`Story ${storyKey}: ${getPhaseLabel(phase)} phase`);
 
+		// Log phase transition in verbose mode
+		if (verbose && lastSessionId) {
+			log.debug(
+				`Phase transition: previous session ${lastSessionId}`,
+				verbose,
+			);
+		}
+
+		// Pass previous session ID for future SDK session continuation support
+		const phaseOptions: PhaseOptions = {
+			...options,
+			previousSessionId: lastSessionId,
+		};
+
+		let phaseResult: PhaseResult;
 		if (useRetry) {
-			await executePhaseWithRetry(
-				() => executePhase(phase, storyKey, options),
+			phaseResult = await executePhaseWithRetry(
+				() => executePhase(phase, storyKey, phaseOptions),
 				storyKey,
 				phase,
 				verbose,
 			);
 		} else {
-			await executePhase(phase, storyKey, options);
+			phaseResult = await executePhase(phase, storyKey, phaseOptions);
+		}
+
+		// Record metrics for SDK summary
+		metricsAccumulator.recordPhase(phaseResult);
+
+		// Log SDK message counts per phase in verbose mode
+		if (verbose && phaseResult.metrics) {
+			const m = phaseResult.metrics;
+			log.debug(
+				`Phase ${phase} SDK metrics: ` +
+					`session=${m.sessionId ?? "none"}, ` +
+					`cost=$${m.totalCostUsd.toFixed(4)}, ` +
+					`tokens=${m.tokenUsage.input}/${m.tokenUsage.output}, ` +
+					`tools=${m.toolCalls.length}`,
+				verbose,
+			);
+		}
+
+		// Capture session ID for next phase (observability and future use)
+		if (phaseResult.metrics?.sessionId) {
+			lastSessionId = phaseResult.metrics.sessionId;
 		}
 	}
 
@@ -399,6 +438,9 @@ export async function runPipeline(
 			}
 		}
 
+		// Initialize metrics accumulator for SDK summary
+		const metricsAccumulator = createPipelineMetricsAccumulator();
+
 		// Main processing loop
 		for (let i = startIndex; i < allStories.length; i++) {
 			const story = allStories[i];
@@ -447,6 +489,7 @@ export async function runPipeline(
 					phaseToStartFrom,
 					storiesProcessed,
 					onError === "retry",
+					metricsAccumulator,
 				);
 
 				// Update story status to done after successful completion (non-critical)
@@ -550,9 +593,35 @@ export async function runPipeline(
 		const success =
 			errors.length === 0 || (onError === "skip" && storiesProcessed > 0);
 
+		// Get pipeline metrics summary
+		const pipelineMetrics = metricsAccumulator.getSummary();
+
+		// Only include metrics if we have SDK data (cost or tool calls)
+		const hasSDKMetrics =
+			pipelineMetrics.totalCostUsd > 0 || pipelineMetrics.totalToolCalls > 0;
+
 		log.info(
 			`Epic ${epicNumber}: Pipeline complete (${storiesProcessed} stories, ${durationMs}ms)`,
 		);
+
+		// Log SDK summary when metrics are available
+		if (hasSDKMetrics) {
+			log.info(
+				`Epic ${epicNumber}: SDK Summary - ` +
+					`$${pipelineMetrics.totalCostUsd.toFixed(4)} total cost, ` +
+					`${pipelineMetrics.totalTokensInput} input tokens, ` +
+					`${pipelineMetrics.totalTokensOutput} output tokens, ` +
+					`${pipelineMetrics.totalToolCalls} tool calls`,
+			);
+
+			// Log per-phase cost in verbose mode
+			if (verbose) {
+				log.debug(
+					`Per-phase costs: ${pipelineMetrics.phaseMetrics.map((pm) => `${pm.phase}=$${pm.costUsd.toFixed(4)}`).join(", ")}`,
+					verbose,
+				);
+			}
+		}
 
 		return {
 			storiesProcessed,
@@ -560,6 +629,7 @@ export async function runPipeline(
 			errors,
 			durationMs,
 			epicComplete,
+			metrics: hasSDKMetrics ? pipelineMetrics : undefined,
 		};
 	} finally {
 		// Always release lock, even on error

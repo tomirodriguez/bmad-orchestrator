@@ -53,6 +53,15 @@ export interface ExecutorOptions {
 	verbose?: boolean;
 	/** Timeout in milliseconds (CLI only, SDK has its own timeout handling) */
 	timeout?: number;
+	/**
+	 * Previous session ID for context continuation (SDK only).
+	 *
+	 * NOTE: The Claude Agent SDK does not currently support explicit session
+	 * continuation between separate query() calls. This field is provided for
+	 * future compatibility when SDK adds this capability. Currently, each
+	 * phase execution creates a new session.
+	 */
+	previousSessionId?: string;
 }
 
 /**

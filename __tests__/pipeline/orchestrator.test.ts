@@ -7,7 +7,7 @@ import * as codeReview from "@/pipeline/code-review";
 import * as createStory from "@/pipeline/create-story";
 import * as devStory from "@/pipeline/dev-story";
 import { runPipeline } from "@/pipeline/orchestrator";
-import type { PhaseResult } from "@/pipeline/types";
+import type { PhaseResult, PipelineMetrics } from "@/pipeline/types";
 import * as lockManager from "@/progress/lock-manager";
 import * as progressManager from "@/progress/progress-manager";
 import * as prompt from "@/progress/prompt";
@@ -100,6 +100,31 @@ function createMockPhaseResult(
 		success: true,
 		output: `${phase} output`,
 		durationMs: 1000,
+	};
+}
+
+/**
+ * Creates a PhaseResult with SDK metrics
+ */
+function createMockPhaseResultWithMetrics(
+	phase: "create-story" | "dev-story" | "code-review",
+	cost: number = 0.02,
+	inputTokens: number = 500,
+	outputTokens: number = 250,
+): PhaseResult {
+	return {
+		phase,
+		success: true,
+		output: `${phase} output`,
+		durationMs: 1000,
+		metrics: {
+			sessionId: `session-${phase}`,
+			startTime: new Date(),
+			totalCostUsd: cost,
+			tokenUsage: { input: inputTokens, output: outputTokens },
+			toolCalls: [{ tool: "Read", input: {}, success: true, timestamp: new Date() }],
+			errors: [],
+		},
 	};
 }
 
@@ -1528,6 +1553,235 @@ describe("pipeline/orchestrator", () => {
 				);
 				// 1-2-feature is skipped (done), only 1-3-tests is processed
 				expect(result.storiesProcessed).toBe(1);
+			});
+		});
+
+		describe("pipeline metrics", () => {
+			test("includes metrics in result when SDK mode has metrics (AC #3)", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("create-story", 0.02, 500, 250),
+				);
+				executeDevStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("dev-story", 0.03, 600, 300),
+				);
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("code-review", 0.01, 400, 200),
+				);
+
+				const result = await runPipeline(1);
+
+				expect(result.metrics).toBeDefined();
+				const metrics = result.metrics;
+				expect(metrics?.totalCostUsd).toBeCloseTo(0.06, 10);
+				expect(metrics?.totalTokensInput).toBe(1500);
+				expect(metrics?.totalTokensOutput).toBe(750);
+				expect(metrics?.totalToolCalls).toBe(3);
+				expect(metrics?.phaseMetrics).toHaveLength(3);
+			});
+
+			test("metrics are undefined in CLI mode (no phase metrics)", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				// CLI mode - no metrics in phase results
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResult("create-story"),
+				);
+				executeDevStorySpy.mockResolvedValue(
+					createMockPhaseResult("dev-story"),
+				);
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResult("code-review"),
+				);
+
+				const result = await runPipeline(1);
+
+				// CLI mode should have no metrics (undefined)
+				expect(result.metrics).toBeUndefined();
+			});
+
+			test("accumulates metrics across multiple stories (AC #4)", async () => {
+				const mockStatus = createMockStatus(1, ["feature", "tests"]);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				// Each story has 3 phases with metrics
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("create-story", 0.01, 100, 50),
+				);
+				executeDevStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("dev-story", 0.02, 200, 100),
+				);
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("code-review", 0.01, 100, 50),
+				);
+
+				const result = await runPipeline(1);
+
+				expect(result.metrics).toBeDefined();
+				// 2 stories × 3 phases = 6 phase metrics
+				expect(result.metrics?.phaseMetrics).toHaveLength(6);
+				// 2 stories × (0.01 + 0.02 + 0.01) = 0.08
+				expect(result.metrics?.totalCostUsd).toBeCloseTo(0.08, 10);
+				// 2 stories × (100 + 200 + 100) = 800
+				expect(result.metrics?.totalTokensInput).toBe(800);
+			});
+
+			test("captures session ID per phase in metrics (AC #2)", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("create-story"),
+				);
+				executeDevStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("dev-story"),
+				);
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("code-review"),
+				);
+
+				const result = await runPipeline(1);
+
+				expect(result.metrics).toBeDefined();
+				expect(result.metrics?.phaseMetrics[0]?.sessionId).toBe("session-create-story");
+				expect(result.metrics?.phaseMetrics[1]?.sessionId).toBe("session-dev-story");
+				expect(result.metrics?.phaseMetrics[2]?.sessionId).toBe("session-code-review");
+			});
+
+			test("phaseMetrics records phase and duration (AC #4)", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("create-story"),
+				);
+				executeDevStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("dev-story"),
+				);
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("code-review"),
+				);
+
+				const result = await runPipeline(1);
+
+				expect(result.metrics).toBeDefined();
+				const phases = result.metrics?.phaseMetrics ?? [];
+
+				expect(phases[0]?.phase).toBe("create-story");
+				expect(phases[1]?.phase).toBe("dev-story");
+				expect(phases[2]?.phase).toBe("code-review");
+
+				// Each mock has durationMs: 1000
+				expect(phases[0]?.durationMs).toBe(1000);
+				expect(phases[1]?.durationMs).toBe(1000);
+				expect(phases[2]?.durationMs).toBe(1000);
+			});
+
+			test("logs SDK summary when SDK mode has metrics (AC #4)", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("create-story", 0.02, 500, 250),
+				);
+				executeDevStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("dev-story", 0.03, 600, 300),
+				);
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("code-review", 0.01, 400, 200),
+				);
+
+				await runPipeline(1);
+
+				// Should log SDK summary
+				expect(logInfoSpy).toHaveBeenCalledWith(
+					expect.stringMatching(/Epic 1: SDK Summary - \$0\.0600 total cost/),
+				);
+			});
+
+			test("does not log SDK summary in CLI mode (AC #4)", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				// CLI mode - no metrics
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResult("create-story"),
+				);
+				executeDevStorySpy.mockResolvedValue(
+					createMockPhaseResult("dev-story"),
+				);
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResult("code-review"),
+				);
+
+				await runPipeline(1);
+
+				// Should NOT log SDK summary
+				const sdkSummaryCalls = logInfoSpy.mock.calls.filter(
+					(call: unknown[]) =>
+						typeof call[0] === "string" && call[0].includes("SDK Summary"),
+				);
+				expect(sdkSummaryCalls).toHaveLength(0);
+			});
+
+			test("logs per-phase costs in verbose mode (AC #5)", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				executeCreateStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("create-story", 0.02),
+				);
+				executeDevStorySpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("dev-story", 0.03),
+				);
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("code-review", 0.01),
+				);
+
+				await runPipeline(1, { verbose: true });
+
+				// Should log per-phase costs in verbose mode
+				expect(logDebugSpy).toHaveBeenCalledWith(
+					expect.stringMatching(/Per-phase costs:/),
+					true,
+				);
+			});
+		});
+
+		describe("SDK error context integration", () => {
+			test("phase handlers pass previousSessionId to executor (AC #6)", async () => {
+				const mockStatus = createMockStatus(1, ["feature"]);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				// First phase succeeds with sessionId
+				const phase1Result = createMockPhaseResultWithMetrics("create-story");
+				executeCreateStorySpy.mockResolvedValue(phase1Result);
+				// Second phase succeeds with sessionId
+				const phase2Result = createMockPhaseResultWithMetrics("dev-story");
+				executeDevStorySpy.mockResolvedValue(phase2Result);
+				executeCodeReviewSpy.mockResolvedValue(
+					createMockPhaseResultWithMetrics("code-review"),
+				);
+
+				await runPipeline(1);
+
+				// Verify that dev-story phase received previousSessionId from create-story
+				expect(executeDevStorySpy).toHaveBeenCalledWith(
+					"1-2-feature",
+					expect.objectContaining({
+						previousSessionId: "session-create-story",
+					}),
+				);
+				// Verify that code-review phase received previousSessionId from dev-story
+				expect(executeCodeReviewSpy).toHaveBeenCalledWith(
+					"1-2-feature",
+					expect.objectContaining({
+						previousSessionId: "session-dev-story",
+					}),
+				);
 			});
 		});
 	});

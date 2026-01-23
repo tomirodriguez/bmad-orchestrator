@@ -6,6 +6,7 @@ import type {
 } from "@/executor/executor-interface";
 import { createExecutor } from "@/executor/factory";
 import { log } from "@/logger";
+import { extractSDKErrorContext } from "./error-context";
 import type { PhaseOptions, PhaseResult } from "./types";
 
 /**
@@ -43,7 +44,11 @@ export async function executeCreateStory(
 	let executorResult: ExecutorResult;
 
 	try {
-		const generator = executor.execute(prompt, { cwd, verbose });
+		const generator = executor.execute(prompt, {
+			cwd,
+			verbose,
+			previousSessionId: options.previousSessionId,
+		});
 		let iterResult = await generator.next();
 
 		while (!iterResult.done) {
@@ -84,15 +89,12 @@ export async function executeCreateStory(
 		log.error(
 			`Story ${storyKey}: ${phase} phase failed${executorResult.exitCode !== undefined ? ` (exit: ${executorResult.exitCode})` : ""}`,
 		);
+		// Extract SDK error context for enhanced debugging
+		const errorContext = extractSDKErrorContext(storyKey, phase, executorResult);
 		throw new OrchestratorError(
 			"PHASE_TIMEOUT",
 			`Phase ${phase} failed for story ${storyKey}`,
-			{
-				storyKey,
-				phase,
-				exitCode: executorResult.exitCode,
-				timedOut: executorResult.timedOut,
-			},
+			errorContext,
 		);
 	}
 
