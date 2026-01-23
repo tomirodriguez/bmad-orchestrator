@@ -18,6 +18,7 @@ import type {
 	SDKMessage,
 	SDKQueryOptions,
 } from "@/sdk/types";
+import { isValidAgentName, BMAD_AGENT_NAMES } from "@/sdk/agents";
 
 /** Maximum length for prompt snippets in logs and session history */
 const PROMPT_SNIPPET_LENGTH = 100;
@@ -327,7 +328,20 @@ export function createOrchestrator(config?: OrchestratorConfig): Orchestrator {
 		prompt: string,
 		options?: Partial<SDKQueryOptions>,
 	): AsyncGenerator<SDKMessage, OrchestratorResult> {
+		// Validate agent name
+		if (!isValidAgentName(agentName)) {
+			throw new OrchestratorError(
+				"INVALID_AGENT_NAME",
+				`Unknown BMAD agent: ${agentName}`,
+				{
+					agentName,
+					validAgents: [...BMAD_AGENT_NAMES],
+				},
+			);
+		}
+
 		// Build agent invocation prompt
+		// TODO: Story 7.3+ - Use agent's tools array to restrict allowedTools in SDK options
 		const agentPath = `/bmad:bmm:agents:${agentName}`;
 		const fullPrompt = `${agentPath} ${prompt}`;
 

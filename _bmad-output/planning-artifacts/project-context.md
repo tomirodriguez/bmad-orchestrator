@@ -88,7 +88,7 @@ throw new OrchestratorError('CLAUDE_SPAWN_FAILED', 'Failed to spawn Claude', { p
 throw new Error('Failed to spawn Claude')
 ```
 
-**Valid error codes:** `NO_STORIES`, `SPRINT_STATUS_NOT_FOUND`, `CLAUDE_SPAWN_FAILED`, `PHASE_TIMEOUT`, `YAML_PARSE_ERROR`, `CONFIG_INVALID`, `INVALID_EPIC_NUMBER`, `FILE_WRITE_ERROR`, `FILE_READ_ERROR`, `ALREADY_RUNNING`, `STORY_NOT_FOUND`, `SDK_QUERY_FAILED`
+**Valid error codes:** `NO_STORIES`, `SPRINT_STATUS_NOT_FOUND`, `CLAUDE_SPAWN_FAILED`, `PHASE_TIMEOUT`, `YAML_PARSE_ERROR`, `CONFIG_INVALID`, `INVALID_EPIC_NUMBER`, `FILE_WRITE_ERROR`, `FILE_READ_ERROR`, `ALREADY_RUNNING`, `STORY_NOT_FOUND`, `SDK_QUERY_FAILED`, `INVALID_AGENT_NAME`
 
 ### Logging Rules
 
@@ -185,3 +185,5 @@ if (!result.success) throw new OrchestratorError('YAML_PARSE_ERROR', ...)
 ```bash
 bun typecheck && bun test
 ```
+
+**Only the code reviewer is allowed to commit changes after his approval**: When develop a story do not commit

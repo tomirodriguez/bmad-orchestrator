@@ -5,6 +5,7 @@
  */
 
 import { beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { OrchestratorError } from "@/errors";
 import { log } from "@/logger";
 import {
 	BMAD_AGENT_NAMES,
@@ -172,6 +173,43 @@ describe("Agent Definitions with Orchestrator Integration", () => {
 		for (const name of BMAD_AGENT_NAMES) {
 			const def = getAgentDefinition(name);
 			expect(def.model).toBe("default");
+		}
+	});
+
+	test("orchestrator.executeWithAgent throws INVALID_AGENT_NAME for invalid agent", async () => {
+		const orchestrator = createOrchestrator({ verbose: false });
+
+		// Try to use an invalid agent name
+		const generator = orchestrator.executeWithAgent(
+			"nonexistent-agent",
+			"Test prompt",
+		);
+
+		// The error should be thrown when we try to consume the generator
+		try {
+			await generator.next();
+			expect.unreachable("Should have thrown");
+		} catch (error) {
+			expect(error).toBeInstanceOf(OrchestratorError);
+			expect((error as OrchestratorError).code).toBe("INVALID_AGENT_NAME");
+			expect((error as OrchestratorError).context?.agentName).toBe(
+				"nonexistent-agent",
+			);
+		}
+	});
+
+	test("orchestrator.executeWithAgent throws INVALID_AGENT_NAME for case-mismatched agent", async () => {
+		const orchestrator = createOrchestrator({ verbose: false });
+
+		// Agent names are case-sensitive
+		const generator = orchestrator.executeWithAgent("DEV", "Test prompt");
+
+		try {
+			await generator.next();
+			expect.unreachable("Should have thrown");
+		} catch (error) {
+			expect(error).toBeInstanceOf(OrchestratorError);
+			expect((error as OrchestratorError).code).toBe("INVALID_AGENT_NAME");
 		}
 	});
 });
