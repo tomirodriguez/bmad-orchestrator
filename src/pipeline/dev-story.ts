@@ -1,21 +1,29 @@
 import { OrchestratorError } from "@/errors";
-import { executeClaudeCode } from "@/executor/claude";
+import type {
+	Executor,
+	ExecutorMessage,
+	ExecutorResult,
+} from "@/executor/executor-interface";
+import { createExecutor } from "@/executor/factory";
 import { log } from "@/logger";
 import type { PhaseOptions, PhaseResult } from "./types";
 
 /**
  * Executes the Dev Story phase using BMAD workflow
  *
- * @param storyKey - Story key for logging and path construction
+ * Uses the executor factory to select CLI or SDK mode based on
+ * BMAD_USE_SDK environment variable.
+ *
+ * @param storyKey - Story key (e.g., "2-3-story-selector")
  * @param options - Phase execution options
- * @returns Promise resolving to phase result
+ * @returns Promise resolving to phase result with optional metrics
  * @throws {OrchestratorError} With code PHASE_TIMEOUT if phase fails
  */
 export async function executeDevStory(
 	storyKey: string,
 	options: PhaseOptions = {},
 ): Promise<PhaseResult> {
-	const { verbose = false, cwd, storyFilePath } = options;
+	const { verbose = false, cwd, storyFilePath, forceSDKMode } = options;
 	const phase = "dev-story" as const;
 
 	log.info(`Story ${storyKey}: Starting ${phase} phase`);
@@ -27,14 +35,58 @@ export async function executeDevStory(
 		storyFilePath ?? `_bmad-output/implementation-artifacts/${storyKey}.md`;
 	const prompt = `/bmad:bmm:workflows:dev-story ${storyPath} - Never commit when done`;
 
-	// Execute Claude Code
-	const result = await executeClaudeCode(prompt, { verbose, cwd });
+	// Create executor based on BMAD_USE_SDK env var (or forceSDKMode for testing)
+	const executor: Executor = createExecutor({
+		verbose,
+		forceSDKMode,
+	});
+
+	// Collect all messages and get final result
+	const messages: ExecutorMessage[] = [];
+	let executorResult: ExecutorResult;
+
+	try {
+		const generator = executor.execute(prompt, { cwd, verbose });
+		let iterResult = await generator.next();
+
+		while (!iterResult.done) {
+			const message = iterResult.value;
+			messages.push(message);
+
+			// Log streaming messages in verbose mode
+			if (verbose) {
+				if (message.type === "tool_use" && message.metadata?.toolName) {
+					log.debug(`Tool: ${message.metadata.toolName}`, verbose);
+				} else if (message.type === "text" && message.content) {
+					// Log truncated text content
+					const truncated = message.content.slice(0, 200);
+					const suffix = message.content.length > 200 ? "..." : "";
+					log.debug(`Message: ${truncated}${suffix}`, verbose);
+				}
+			}
+
+			iterResult = await generator.next();
+		}
+
+		executorResult = iterResult.value;
+	} catch (error) {
+		if (error instanceof OrchestratorError) {
+			throw error;
+		}
+		const errorMessage =
+			error instanceof Error ? error.message : "Unknown error";
+		throw new OrchestratorError(
+			"PHASE_TIMEOUT",
+			`Phase ${phase} failed for story ${storyKey}: ${errorMessage}`,
+			{ storyKey, phase },
+		);
+	}
 
 	const durationMs = Date.now() - startTime;
 
-	if (!result.success) {
+	if (!executorResult.success) {
 		log.error(
-			`Story ${storyKey}: ${phase} phase failed (exit: ${result.exitCode})`,
+			`Story ${storyKey}: ${phase} phase failed${executorResult.exitCode !== undefined ? ` (exit: ${executorResult.exitCode})` : ""}`,
 		);
 		throw new OrchestratorError(
 			"PHASE_TIMEOUT",
@@ -42,18 +94,35 @@ export async function executeDevStory(
 			{
 				storyKey,
 				phase,
-				exitCode: result.exitCode,
-				stderr: result.stderr,
+				exitCode: executorResult.exitCode,
+				timedOut: executorResult.timedOut,
 			},
+		);
+	}
+
+	// Log metrics summary if available (SDK mode)
+	if (executorResult.metrics && verbose) {
+		log.debug(
+			`Metrics: ${executorResult.metrics.tokenUsage.input} input, ` +
+				`${executorResult.metrics.tokenUsage.output} output tokens, ` +
+				`$${executorResult.metrics.totalCostUsd.toFixed(4)} cost`,
+			verbose,
 		);
 	}
 
 	log.info(`Story ${storyKey}: ${phase} phase complete (${durationMs}ms)`);
 
+	// Build output from all text messages
+	const output = messages
+		.filter((m) => m.type === "text")
+		.map((m) => m.content)
+		.join("\n");
+
 	return {
 		phase,
 		success: true,
-		output: result.stdout,
+		output,
 		durationMs,
+		metrics: executorResult.metrics,
 	};
 }
