@@ -51,6 +51,8 @@ export const ConfigFileSchema = z.object({
 	useSDK: z.boolean().default(false),
 	/** Timeout for Claude execution in milliseconds */
 	timeout: z.number().int().positive().default(DEFAULT_TIMEOUT_MS),
+	/** Enable TUI mode for visual dashboard */
+	tui: z.boolean().default(false),
 });
 
 /**
@@ -65,6 +67,7 @@ export const DEFAULT_CONFIG_FILE = {
 	resume: false,
 	useSDK: false,
 	timeout: DEFAULT_TIMEOUT_MS,
+	tui: false,
 } satisfies ConfigFile;
 
 // Inferred types from schemas

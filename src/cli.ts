@@ -40,7 +40,14 @@ program
 				log.info("Using default config");
 			}
 
-			// Startup message - mode-specific logging handled in orchestrator (AC4, AC5 from Story 9.5)
+			// TUI mode branch (dynamic import to avoid loading React/Ink when not needed)
+			if (config.tui) {
+				const { runWithTUI } = await import("@/ui/index");
+				await runWithTUI(config);
+				return; // runWithTUI handles exit
+			}
+
+			// Classic mode (unchanged)
 			log.info("BMAD Orchestrator starting...");
 			log.debug(
 				`Config: verbose=${config.verbose}, onError=${config.onError}`,

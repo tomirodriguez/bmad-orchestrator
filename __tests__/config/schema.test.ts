@@ -188,6 +188,7 @@ describe("Type exports", () => {
 			resume: true,
 			useSDK: false,
 			timeout: 60000,
+			tui: false,
 		};
 		expect(config.epic).toBe(1);
 	});
@@ -316,6 +317,28 @@ describe("ConfigFileSchema", () => {
 		expect(ConfigFileSchema.safeParse({ fromStory: 123 }).success).toBe(false);
 		expect(ConfigFileSchema.safeParse({ fromStory: true }).success).toBe(false);
 	});
+
+	// TUI field tests (Story 10-6)
+	test("defaults tui to false when not provided", () => {
+		const result = ConfigFileSchema.parse({});
+		expect(result.tui).toBe(false);
+	});
+
+	test("accepts tui: true", () => {
+		const result = ConfigFileSchema.parse({ tui: true });
+		expect(result.tui).toBe(true);
+	});
+
+	test("accepts tui: false", () => {
+		const result = ConfigFileSchema.parse({ tui: false });
+		expect(result.tui).toBe(false);
+	});
+
+	test("rejects non-boolean tui value", () => {
+		expect(ConfigFileSchema.safeParse({ tui: "yes" }).success).toBe(false);
+		expect(ConfigFileSchema.safeParse({ tui: 1 }).success).toBe(false);
+		expect(ConfigFileSchema.safeParse({ tui: null }).success).toBe(false);
+	});
 });
 
 describe("DEFAULT_CONFIG_FILE", () => {
@@ -330,6 +353,11 @@ describe("DEFAULT_CONFIG_FILE", () => {
 		expect(schemaDefaults.onError).toBe(DEFAULT_CONFIG_FILE.onError);
 		expect(schemaDefaults.autoCommit).toBe(DEFAULT_CONFIG_FILE.autoCommit);
 		expect(schemaDefaults.resume).toBe(DEFAULT_CONFIG_FILE.resume);
+		expect(schemaDefaults.tui).toBe(DEFAULT_CONFIG_FILE.tui);
+	});
+
+	test("includes tui: false as default value", () => {
+		expect(DEFAULT_CONFIG_FILE.tui).toBe(false);
 	});
 
 	test("is a valid ConfigFile type", () => {
