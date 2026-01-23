@@ -112,5 +112,5 @@ development_status:
   9-2-config-file-reader: done
   9-3-init-command: done
   9-4-remove-cli-flags-from-run-command: done
-  9-5-update-pipeline-to-support-all-epics-mode: backlog
+  9-5-update-pipeline-to-support-all-epics-mode: done
   epic-9-retrospective: optional

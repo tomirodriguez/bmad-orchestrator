@@ -93,6 +93,54 @@ export function getNextStory(
 }
 
 /**
+ * Gets all backlog stories across all epics
+ *
+ * Scans development_status entries and returns all stories with 'backlog' status,
+ * sorted by epic number first, then by story number.
+ *
+ * @param status - Parsed SprintStatus object
+ * @param verbose - Whether to enable debug logging
+ * @returns Array of Story objects sorted by epic then story number
+ */
+export function getAllBacklogStories(
+	status: SprintStatus,
+	verbose: boolean = false,
+): Story[] {
+	log.debug("Scanning for all backlog stories across all epics", verbose);
+
+	const stories: Story[] = [];
+
+	for (const [key, storyStatus] of Object.entries(status.development_status)) {
+		const parsed = parseStoryKey(key);
+
+		// Skip if not a valid story key (epic entries, retrospectives, etc.)
+		if (!parsed) continue;
+
+		// Only include backlog stories
+		if (storyStatus !== "backlog") continue;
+
+		stories.push({
+			key,
+			epicNumber: parsed.epicNumber,
+			storyNumber: parsed.storyNumber,
+			title: parsed.title,
+			status: storyStatus,
+		});
+	}
+
+	// Sort by epic number first, then story number (preserve sprint-status order)
+	stories.sort((a, b) => {
+		if (a.epicNumber !== b.epicNumber) {
+			return a.epicNumber - b.epicNumber;
+		}
+		return a.storyNumber - b.storyNumber;
+	});
+
+	log.debug(`Found ${stories.length} backlog stories across all epics`, verbose);
+	return stories;
+}
+
+/**
  * Validates that a story key exists in the specified epic
  *
  * Supports both full keys (e.g., "1-3-setup") and partial keys (e.g., "1-3")

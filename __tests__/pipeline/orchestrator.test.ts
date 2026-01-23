@@ -1784,5 +1784,217 @@ describe("pipeline/orchestrator", () => {
 				);
 			});
 		});
+
+		describe("all-epics mode (epicNumber = null)", () => {
+			let getAllBacklogStoriesSpy: ReturnType<typeof spyOn>;
+
+			beforeEach(() => {
+				getAllBacklogStoriesSpy = spyOn(storySelector, "getAllBacklogStories");
+			});
+
+			afterEach(() => {
+				getAllBacklogStoriesSpy.mockRestore();
+			});
+
+			test("logs 'Processing all epics' when epicNumber is null (AC 9.5 #4)", async () => {
+				const mockStatus = createMockStatusNoBacklog(1);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				getAllBacklogStoriesSpy.mockReturnValue([]);
+
+				await runPipeline(null);
+
+				expect(logInfoSpy).toHaveBeenCalledWith("Processing all epics");
+			});
+
+			test("calls getAllBacklogStories when epicNumber is null (AC 9.5 #2)", async () => {
+				const mockStatus: SprintStatus = {
+					generated: "2026-01-22",
+					project: "test-project",
+					tracking_system: "file-system",
+					story_location: "_bmad-output/implementation-artifacts",
+					development_status: {
+						"epic-1": "in-progress",
+						"1-1-setup": "backlog",
+						"epic-2": "backlog",
+						"2-1-feature": "backlog",
+					},
+				};
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				getAllBacklogStoriesSpy.mockReturnValue([
+					{ key: "1-1-setup", epicNumber: 1, storyNumber: 1, title: "setup", status: "backlog" },
+					{ key: "2-1-feature", epicNumber: 2, storyNumber: 1, title: "feature", status: "backlog" },
+				]);
+				executeCreateStorySpy.mockResolvedValue(createMockPhaseResult("create-story"));
+				executeDevStorySpy.mockResolvedValue(createMockPhaseResult("dev-story"));
+				executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult("code-review"));
+
+				const result = await runPipeline(null);
+
+				expect(getAllBacklogStoriesSpy).toHaveBeenCalledWith(mockStatus, false);
+				expect(result.storiesProcessed).toBe(2);
+			});
+
+			test("processes stories from multiple epics in order (AC 9.5 #3)", async () => {
+				const mockStatus: SprintStatus = {
+					generated: "2026-01-22",
+					project: "test-project",
+					tracking_system: "file-system",
+					story_location: "_bmad-output/implementation-artifacts",
+					development_status: {
+						"1-2-config": "backlog",
+						"2-1-feature": "backlog",
+					},
+				};
+				const processedStories: string[] = [];
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				getAllBacklogStoriesSpy.mockReturnValue([
+					{ key: "1-2-config", epicNumber: 1, storyNumber: 2, title: "config", status: "backlog" },
+					{ key: "2-1-feature", epicNumber: 2, storyNumber: 1, title: "feature", status: "backlog" },
+				]);
+				executeCreateStorySpy.mockImplementation(async (storyKey: string) => {
+					processedStories.push(storyKey);
+					return createMockPhaseResult("create-story");
+				});
+				executeDevStorySpy.mockResolvedValue(createMockPhaseResult("dev-story"));
+				executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult("code-review"));
+
+				await runPipeline(null);
+
+				// Stories should be processed in order: epic 1 first, then epic 2
+				expect(processedStories).toEqual(["1-2-config", "2-1-feature"]);
+			});
+
+			test("completion detection uses getAllBacklogStories when epicNumber is null (AC 9.5 #6)", async () => {
+				const mockStatus: SprintStatus = {
+					generated: "2026-01-22",
+					project: "test-project",
+					tracking_system: "file-system",
+					story_location: "_bmad-output/implementation-artifacts",
+					development_status: {},
+				};
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				// Initially no backlog stories, then still no backlog (complete)
+				getAllBacklogStoriesSpy.mockReturnValue([]);
+
+				const result = await runPipeline(null);
+
+				// Epic complete when no backlog stories remain
+				expect(result.epicComplete).toBe(true);
+				expect(logInfoSpy).toHaveBeenCalledWith(
+					expect.stringMatching(/All epics complete: \d+ stories? processed/),
+				);
+			});
+
+			test("returns epicComplete: false when backlog stories remain (AC 9.5 #6)", async () => {
+				const mockStatus: SprintStatus = {
+					generated: "2026-01-22",
+					project: "test-project",
+					tracking_system: "file-system",
+					story_location: "_bmad-output/implementation-artifacts",
+					development_status: {
+						"1-1-setup": "backlog",
+					},
+				};
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				// First call: returns story, second call (after processing): returns story (simulate more backlog)
+				getAllBacklogStoriesSpy
+					.mockReturnValueOnce([
+						{ key: "1-1-setup", epicNumber: 1, storyNumber: 1, title: "setup", status: "backlog" },
+					])
+					.mockReturnValueOnce([
+						{ key: "1-2-config", epicNumber: 1, storyNumber: 2, title: "config", status: "backlog" },
+					]);
+				executeCreateStorySpy.mockResolvedValue(createMockPhaseResult("create-story"));
+				executeDevStorySpy.mockResolvedValue(createMockPhaseResult("dev-story"));
+				executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult("code-review"));
+
+				const result = await runPipeline(null);
+
+				expect(result.epicComplete).toBe(false);
+			});
+
+			test("progress state uses story's actual epicNumber (AC 9.5 Task 5.1)", async () => {
+				const mockStatus: SprintStatus = {
+					generated: "2026-01-22",
+					project: "test-project",
+					tracking_system: "file-system",
+					story_location: "_bmad-output/implementation-artifacts",
+					development_status: {
+						"2-1-feature": "backlog",
+					},
+				};
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				getAllBacklogStoriesSpy.mockReturnValue([
+					{ key: "2-1-feature", epicNumber: 2, storyNumber: 1, title: "feature", status: "backlog" },
+				]);
+				executeCreateStorySpy.mockResolvedValue(createMockPhaseResult("create-story"));
+				executeDevStorySpy.mockResolvedValue(createMockPhaseResult("dev-story"));
+				executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult("code-review"));
+
+				await runPipeline(null);
+
+				// Progress should save story's actual epic (2), not null
+				expect(saveProgressSpy).toHaveBeenCalledWith(
+					expect.objectContaining({ epicNumber: 2 }),
+					false,
+				);
+			});
+
+			test("logs warning when fromStory is provided in all-epics mode", async () => {
+				const mockStatus = createMockStatusNoBacklog(1);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				getAllBacklogStoriesSpy.mockReturnValue([]);
+
+				await runPipeline(null, { fromStory: "1-2" });
+
+				expect(logWarnSpy).toHaveBeenCalledWith(
+					"fromStory option is ignored in all-epics mode",
+				);
+			});
+
+			test("logs 'All epics: Pipeline complete' message", async () => {
+				const mockStatus: SprintStatus = {
+					generated: "2026-01-22",
+					project: "test-project",
+					tracking_system: "file-system",
+					story_location: "_bmad-output/implementation-artifacts",
+					development_status: {
+						"1-1-setup": "backlog",
+					},
+				};
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				getAllBacklogStoriesSpy.mockReturnValue([
+					{ key: "1-1-setup", epicNumber: 1, storyNumber: 1, title: "setup", status: "backlog" },
+				]);
+				executeCreateStorySpy.mockResolvedValue(createMockPhaseResult("create-story"));
+				executeDevStorySpy.mockResolvedValue(createMockPhaseResult("dev-story"));
+				executeCodeReviewSpy.mockResolvedValue(createMockPhaseResult("code-review"));
+
+				await runPipeline(null);
+
+				expect(logInfoSpy).toHaveBeenCalledWith(
+					expect.stringMatching(/All epics: Pipeline complete \(\d+ stories?, \d+ms\)/),
+				);
+			});
+
+			test("clears progress on all-epics completion", async () => {
+				const mockStatus = createMockStatusNoBacklog(1);
+
+				readSprintStatusSpy.mockResolvedValue(mockStatus);
+				getAllBacklogStoriesSpy.mockReturnValue([]);
+
+				await runPipeline(null);
+
+				expect(clearProgressSpy).toHaveBeenCalled();
+			});
+		});
 	});
 });

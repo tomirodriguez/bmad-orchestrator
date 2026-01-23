@@ -133,7 +133,7 @@ describe("CLI", () => {
 			expect(output).not.toContain("Using config from");
 		});
 
-		test("throws CONFIG_INVALID when epic is null (AC3 - until Story 9.5)", async () => {
+		test("logs 'Processing all epics' when epic is null (AC4 Story 9.5)", async () => {
 			// Default config has epic: null, so use dir without config file
 			const nullEpicDir = path.join(testDir, "null-epic");
 			await Bun.write(path.join(nullEpicDir, ".keep"), "");
@@ -142,12 +142,29 @@ describe("CLI", () => {
 				cwd: nullEpicDir,
 				stderr: "pipe",
 			});
-			const stderr = await new Response(proc.stderr).text();
-			const exitCode = await proc.exited;
+			const output = await new Response(proc.stdout).text();
 
-			expect(exitCode).not.toBe(0);
-			expect(stderr).toContain("CONFIG_INVALID");
-			expect(stderr).toContain("all-epics mode not yet implemented");
+			// Should show startup message and "Processing all epics" from orchestrator
+			expect(output).toContain("BMAD Orchestrator starting...");
+			expect(output).toContain("Processing all epics");
+		});
+
+		test("logs 'Processing Epic N' when epic is a specific number (AC5 Story 9.5)", async () => {
+			const configPath = path.join(testDir, CONFIG_FILE_NAME);
+			await Bun.write(
+				configPath,
+				JSON.stringify({ epic: 3 }, null, 2),
+			);
+
+			const proc = spawn(["bun", "run", CLI_PATH, "run"], {
+				cwd: testDir,
+				stderr: "pipe",
+			});
+			const output = await new Response(proc.stdout).text();
+
+			// Should show startup message and "Epic 3: Starting..." from orchestrator
+			expect(output).toContain("BMAD Orchestrator starting...");
+			expect(output).toContain("Epic 3:");
 		});
 
 		test("passes config values to runPipeline correctly (AC2, AC3)", async () => {

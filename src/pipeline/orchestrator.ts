@@ -15,7 +15,11 @@ import {
 	readSprintStatus,
 	updateStoryStatus,
 } from "@/sprint/status-manager";
-import { parseStoryKey, validateStoryKeyInEpic } from "@/sprint/story-selector";
+import {
+	getAllBacklogStories,
+	parseStoryKey,
+	validateStoryKeyInEpic,
+} from "@/sprint/story-selector";
 import type { SprintStatus, Story } from "@/sprint/types";
 import { executeCodeReview } from "./code-review";
 import { executeCreateStory } from "./create-story";
@@ -194,7 +198,7 @@ async function executePhaseWithRetry(
  * Processes a single story through phases
  *
  * @param storyKey - Story key to process
- * @param epicNumber - Epic number for progress tracking
+ * @param epicNumber - Epic number for progress tracking (story's actual epic)
  * @param options - Phase execution options
  * @param startFromPhase - Phase to start from (for resume)
  * @param currentStoriesCompleted - Count of stories completed so far
@@ -203,7 +207,7 @@ async function executePhaseWithRetry(
  */
 async function processStory(
 	storyKey: string,
-	epicNumber: number,
+	epicNumber: number | null,
 	options: PhaseOptions,
 	startFromPhase: Phase | null,
 	currentStoriesCompleted: number,
@@ -296,12 +300,12 @@ async function processStory(
 /**
  * Runs the orchestration pipeline for the specified epic
  *
- * @param epicNumber - Epic number to process
+ * @param epicNumber - Epic number to process, or null to process all epics
  * @param options - Pipeline execution options
  * @returns Promise resolving to pipeline result
  */
 export async function runPipeline(
-	epicNumber: number,
+	epicNumber: number | null,
 	options: PipelineOptions = {},
 ): Promise<PipelineResult> {
 	const {
@@ -369,7 +373,12 @@ export async function runPipeline(
 			}
 		}
 
-		log.info(`Epic ${epicNumber}: Starting...`);
+		// Log mode-specific message (AC4, AC5 from Story 9.5)
+		if (epicNumber === null) {
+			log.info("Processing all epics");
+		} else {
+			log.info(`Epic ${epicNumber}: Starting...`);
+		}
 
 		// Read sprint status
 		const status = await readSprintStatus(undefined, verbose);
@@ -377,14 +386,21 @@ export async function runPipeline(
 		// Phase options to pass to handlers
 		const phaseOptions: PhaseOptions = { verbose, cwd };
 
-		// Get all stories for the epic
-		const allStories = getStoriesForEpic(status, epicNumber);
+		// Get stories based on mode (AC2, AC3 from Story 9.5)
+		const allStories =
+			epicNumber === null
+				? getAllBacklogStories(status, verbose)
+				: getStoriesForEpic(status, epicNumber);
 
 		// Determine starting index
 		let startIndex = 0;
 
 		// Handle --from-story flag (takes precedence over resume)
-		if (fromStory) {
+		// Note: fromStory only works with single-epic mode
+		if (fromStory && epicNumber === null) {
+			log.warn("fromStory option is ignored in all-epics mode");
+		}
+		if (fromStory && epicNumber !== null) {
 			const targetStory = validateStoryKeyInEpic(
 				status,
 				epicNumber,
@@ -468,6 +484,10 @@ export async function runPipeline(
 				? startFromPhase
 				: statusBasedPhase;
 
+			// Use story's actual epic for progress tracking (AC 9.5 Task 5.1)
+			// When epicNumber is null (all-epics mode), we store the story's epic
+			const storyEpicNumber = story.epicNumber;
+
 			try {
 				// Update story status to in-progress before processing (non-critical)
 				try {
@@ -484,7 +504,7 @@ export async function runPipeline(
 
 				await processStory(
 					storyKey,
-					epicNumber,
+					storyEpicNumber,
 					phaseOptions,
 					phaseToStartFrom,
 					storiesProcessed,
@@ -519,8 +539,9 @@ export async function runPipeline(
 				storiesProcessed++;
 
 				// Save progress after story completes (between stories)
+				// Use story's actual epic for progress tracking
 				const progressState: ProgressState = {
-					epicNumber,
+					epicNumber: storyEpicNumber,
 					lastCompletedStoryKey: storyKey,
 					currentPhase: null, // Between stories
 					timestamp: new Date().toISOString(),
@@ -567,21 +588,33 @@ export async function runPipeline(
 		// Re-read sprint status to get latest state for epic completion check
 		const finalStatus = await readSprintStatus(undefined, verbose);
 
-		// Check if epic is complete (all stories done)
-		const epicComplete = checkEpicCompletion(finalStatus, epicNumber, verbose);
+		// Check if epic(s) complete (all stories done)
+		// For all-epics mode (epicNumber === null), check if ANY backlog stories remain
+		// For single-epic mode, use existing checkEpicCompletion
+		let epicComplete: boolean;
+		if (epicNumber === null) {
+			// All-epics mode: complete when no backlog stories remain anywhere
+			const remainingBacklog = getAllBacklogStories(finalStatus, verbose);
+			epicComplete = remainingBacklog.length === 0;
+		} else {
+			epicComplete = checkEpicCompletion(finalStatus, epicNumber, verbose);
+		}
 
 		if (epicComplete) {
-			log.info(
-				`Epic ${epicNumber} complete: ${storiesProcessed} stories processed`,
-			);
+			const completionMessage =
+				epicNumber === null
+					? `All epics complete: ${storiesProcessed} stories processed`
+					: `Epic ${epicNumber} complete: ${storiesProcessed} stories processed`;
+			log.info(completionMessage);
 
 			// Clear progress file on successful epic completion (non-critical)
 			try {
 				await clearProgress(verbose);
-				log.debug(
-					`Epic ${epicNumber}: Progress file cleared (clean state)`,
-					verbose,
-				);
+				const clearLogMsg =
+					epicNumber === null
+						? "All epics: Progress file cleared (clean state)"
+						: `Epic ${epicNumber}: Progress file cleared (clean state)`;
+				log.debug(clearLogMsg, verbose);
 			} catch (clearError) {
 				const clearMessage =
 					clearError instanceof Error ? clearError.message : String(clearError);
@@ -600,14 +633,17 @@ export async function runPipeline(
 		const hasSDKMetrics =
 			pipelineMetrics.totalCostUsd > 0 || pipelineMetrics.totalToolCalls > 0;
 
-		log.info(
-			`Epic ${epicNumber}: Pipeline complete (${storiesProcessed} stories, ${durationMs}ms)`,
-		);
+		const pipelineCompleteMsg =
+			epicNumber === null
+				? `All epics: Pipeline complete (${storiesProcessed} stories, ${durationMs}ms)`
+				: `Epic ${epicNumber}: Pipeline complete (${storiesProcessed} stories, ${durationMs}ms)`;
+		log.info(pipelineCompleteMsg);
 
 		// Log SDK summary when metrics are available
 		if (hasSDKMetrics) {
+			const sdkPrefix = epicNumber === null ? "All epics" : `Epic ${epicNumber}`;
 			log.info(
-				`Epic ${epicNumber}: SDK Summary - ` +
+				`${sdkPrefix}: SDK Summary - ` +
 					`$${pipelineMetrics.totalCostUsd.toFixed(4)} total cost, ` +
 					`${pipelineMetrics.totalTokensInput} input tokens, ` +
 					`${pipelineMetrics.totalTokensOutput} output tokens, ` +

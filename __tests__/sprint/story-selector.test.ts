@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { OrchestratorError } from "@/errors";
 import { log } from "@/logger";
 import {
+	getAllBacklogStories,
 	getNextStory,
 	parseStoryKey,
 	validateStoryKeyInEpic,
@@ -467,6 +468,157 @@ describe("sprint/story-selector", () => {
 				false,
 			);
 			expect(story.key).toBe("3-1-setup");
+		});
+	});
+
+	describe("getAllBacklogStories", () => {
+		let infoSpy: ReturnType<typeof spyOn>;
+		let debugSpy: ReturnType<typeof spyOn>;
+
+		const mockStatusMultipleEpics: SprintStatus = {
+			generated: "2026-01-22",
+			project: "test-project",
+			tracking_system: "file-system",
+			story_location: "_bmad-output/implementation-artifacts",
+			development_status: {
+				"epic-1": "in-progress",
+				"1-1-setup": "done",
+				"1-2-config": "backlog",
+				"1-3-logger": "backlog",
+				"epic-1-retrospective": "optional",
+				"epic-2": "backlog",
+				"2-1-cli": "done",
+				"2-2-reader": "backlog",
+				"2-3-selector": "backlog",
+				"epic-2-retrospective": "optional",
+				"epic-3": "backlog",
+				"3-1-first": "backlog",
+			},
+		};
+
+		beforeEach(() => {
+			infoSpy = spyOn(log, "info");
+			debugSpy = spyOn(log, "debug");
+		});
+
+		afterEach(() => {
+			infoSpy.mockRestore();
+			debugSpy.mockRestore();
+		});
+
+		test("returns all backlog stories across all epics (AC 9.5 #2)", () => {
+			const stories = getAllBacklogStories(mockStatusMultipleEpics);
+
+			// Should return all backlog stories: 1-2, 1-3, 2-2, 2-3, 3-1
+			expect(stories).toHaveLength(5);
+			const keys = stories.map((s) => s.key);
+			expect(keys).toContain("1-2-config");
+			expect(keys).toContain("1-3-logger");
+			expect(keys).toContain("2-2-reader");
+			expect(keys).toContain("2-3-selector");
+			expect(keys).toContain("3-1-first");
+		});
+
+		test("sorts stories by epic number then story number (AC 9.5 #3)", () => {
+			const stories = getAllBacklogStories(mockStatusMultipleEpics);
+
+			// Verify order: 1-2, 1-3, 2-2, 2-3, 3-1
+			expect(stories[0]?.key).toBe("1-2-config");
+			expect(stories[1]?.key).toBe("1-3-logger");
+			expect(stories[2]?.key).toBe("2-2-reader");
+			expect(stories[3]?.key).toBe("2-3-selector");
+			expect(stories[4]?.key).toBe("3-1-first");
+		});
+
+		test("skips non-backlog stories (done, in-progress, review)", () => {
+			const statusWithVariousStates: SprintStatus = {
+				generated: "2026-01-22",
+				project: "test-project",
+				tracking_system: "file-system",
+				story_location: "_bmad-output/implementation-artifacts",
+				development_status: {
+					"1-1-done": "done",
+					"1-2-progress": "in-progress",
+					"1-3-review": "review",
+					"1-4-backlog": "backlog",
+					"2-1-ready": "ready-for-dev",
+					"2-2-backlog": "backlog",
+				},
+			};
+
+			const stories = getAllBacklogStories(statusWithVariousStates);
+
+			// Should only return backlog stories
+			expect(stories).toHaveLength(2);
+			expect(stories[0]?.key).toBe("1-4-backlog");
+			expect(stories[1]?.key).toBe("2-2-backlog");
+		});
+
+		test("skips epic entries and retrospectives", () => {
+			const stories = getAllBacklogStories(mockStatusMultipleEpics);
+
+			// Should not include epic keys or retrospectives
+			const keys = stories.map((s) => s.key);
+			expect(keys.some((k) => k.startsWith("epic-"))).toBe(false);
+			expect(keys.some((k) => k.includes("retrospective"))).toBe(false);
+		});
+
+		test("returns empty array when no backlog stories exist", () => {
+			const statusNoBacklog: SprintStatus = {
+				generated: "2026-01-22",
+				project: "test-project",
+				tracking_system: "file-system",
+				story_location: "_bmad-output/implementation-artifacts",
+				development_status: {
+					"epic-1": "done",
+					"1-1-setup": "done",
+					"1-2-config": "done",
+				},
+			};
+
+			const stories = getAllBacklogStories(statusNoBacklog);
+
+			expect(stories).toHaveLength(0);
+		});
+
+		test("logs debug info when verbose is true", () => {
+			getAllBacklogStories(mockStatusMultipleEpics, true);
+
+			expect(debugSpy).toHaveBeenCalledWith(
+				"Scanning for all backlog stories across all epics",
+				true,
+			);
+			expect(debugSpy).toHaveBeenCalledWith(
+				expect.stringMatching(/Found \d+ backlog stories across all epics/),
+				true,
+			);
+		});
+
+		test("returns stories with correct Story structure", () => {
+			const stories = getAllBacklogStories(mockStatusMultipleEpics);
+
+			// Check first story has all required fields
+			expect(stories[0]).toMatchObject({
+				key: "1-2-config",
+				epicNumber: 1,
+				storyNumber: 2,
+				title: "config",
+				status: "backlog",
+			});
+		});
+
+		test("handles empty development_status", () => {
+			const emptyStatus: SprintStatus = {
+				generated: "2026-01-22",
+				project: "test-project",
+				tracking_system: "file-system",
+				story_location: "_bmad-output/implementation-artifacts",
+				development_status: {},
+			};
+
+			const stories = getAllBacklogStories(emptyStatus);
+
+			expect(stories).toHaveLength(0);
 		});
 	});
 });

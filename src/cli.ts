@@ -40,16 +40,8 @@ program
 				log.info("Using default config");
 			}
 
-			// Validate epic is not null (until Story 9.5 implements all-epics mode)
-			if (config.epic === null) {
-				throw new OrchestratorError(
-					"CONFIG_INVALID",
-					"Epic must be specified in config (all-epics mode not yet implemented)",
-					{ epic: config.epic },
-				);
-			}
-
-			log.info(`BMAD Orchestrator starting for Epic ${config.epic}`);
+			// Startup message - mode-specific logging handled in orchestrator (AC4, AC5 from Story 9.5)
+			log.info("BMAD Orchestrator starting...");
 			log.debug(
 				`Config: verbose=${config.verbose}, onError=${config.onError}`,
 				config.verbose,
