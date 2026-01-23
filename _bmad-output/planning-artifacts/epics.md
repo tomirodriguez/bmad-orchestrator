@@ -3,10 +3,11 @@ stepsCompleted: ['step-01-validate-prerequisites', 'step-02-design-epics', 'step
 inputDocuments:
   - prd.md
   - architecture.md
+  - research/technical-claude-sdk-migration-research-2026-01-22.md
 status: complete
 completedAt: '2026-01-22'
-totalEpics: 5
-totalStories: 17
+totalEpics: 8
+totalStories: 29
 frCoverage: '26/26'
 ---
 
@@ -167,6 +168,21 @@ Pausar, resumir, y nunca perder progreso.
 Obtener auto-commits por story y usar todas las opciones del CLI.
 **FRs covered:** FR8, FR9, FR20, FR22-23
 **Includes:** Auto-commit, commit messages, `--from-story`, update sprint-status.yaml, epic completion detection
+
+### Epic 6: SDK Foundation & PoC Validation
+Validar que el Claude Agent SDK funciona para BMAD antes de invertir en infraestructura completa.
+**Source:** Technical Research - Claude SDK Migration (2026-01-22)
+**Includes:** SDK setup, PoC con streaming, validación de Skills, hooks básicos, benchmark CLI vs SDK
+
+### Epic 7: Core Orchestrator Functions & Agent Definitions
+Construir la infraestructura funcional central para orquestación con SDK.
+**Source:** Technical Research - Claude SDK Migration (2026-01-22)
+**Includes:** Módulo sdk-orchestrator, AgentDefinitions, métricas/costos, MCP tools custom, feature flag rollback
+
+### Epic 8: Workflow Migration & Production Readiness
+Migrar los workflows del pipeline a SDK y preparar para producción.
+**Source:** Technical Research - Claude SDK Migration (2026-01-22)
+**Includes:** Migrar Create/Dev/Code Review a SDK, integración pipeline, documentación, deprecar CLI
 
 ---
 
@@ -515,5 +531,303 @@ So that **I can start from a specific story**.
 **And** `--from-story` skips stories before the specified one
 **And** invalid story key shows error with available story keys
 **And** `--help` documents all available flags
+
+---
+
+## Epic 6: SDK Foundation & PoC Validation
+
+Validar que el Claude Agent SDK funciona para BMAD antes de invertir en infraestructura completa.
+
+**Source:** Technical Research - Claude SDK Migration (2026-01-22)
+**Goal:** Tener un PoC funcionando que demuestre streaming, hooks, y compatibilidad con Skills de BMAD.
+
+### Story 6.1: SDK Setup & Dependencies
+
+As a **developer**,
+I want **to have the Claude Agent SDK installed and configured**,
+So that **I can start building SDK-based orchestration**.
+
+**Acceptance Criteria:**
+
+**Given** the existing bmad-orchestrator project
+**When** SDK dependencies are added
+**Then** `@anthropic-ai/claude-agent-sdk` is added to `package.json`
+**And** SDK version is pinned (e.g., `^0.2.17`)
+**And** `src/sdk/` folder is created for SDK-related modules
+**And** `src/sdk/types.ts` exports SDK-specific types: `SDKQueryOptions`, `SDKMessage`, `ExecutionMetrics`
+**And** TypeScript compiles without errors
+**And** existing CLI-based code continues to work (no breaking changes)
+
+---
+
+### Story 6.2: Basic SDK Query with Streaming
+
+As a **developer**,
+I want **to execute a basic SDK query with streaming enabled**,
+So that **I can validate that streaming works and see intermediate messages**.
+
+**Acceptance Criteria:**
+
+**Given** SDK dependencies from Story 6.1
+**When** `src/sdk/query.ts` is created
+**Then** `executeQuery(prompt, options)` function uses `query()` from SDK
+**And** function uses `for await...of` to iterate streaming messages
+**And** `includePartialMessages: true` is enabled for streaming
+**And** function yields each message as it arrives
+**And** function captures `session_id` from init message
+**And** function captures final metrics from result message (cost, tokens, duration)
+**And** `log.debug()` shows each message type as it arrives
+**And** running a simple prompt returns streamed responses
+
+---
+
+### Story 6.3: BMAD Skills Compatibility Validation
+
+As a **developer**,
+I want **to validate that BMAD Skills work correctly with the SDK**,
+So that **I know existing workflows will function after migration**.
+
+**Acceptance Criteria:**
+
+**Given** basic SDK query from Story 6.2
+**When** Skills configuration is tested
+**Then** query options include `settingSources: ['project']` to load CLAUDE.md and skills
+**And** query options include `cwd: process.cwd()` for correct project context
+**And** query options include `'Skill'` in `allowedTools` array
+**And** invoking a BMAD skill (e.g., `/bmad:bmm:workflows:research`) works via SDK
+**And** skill output is captured in streaming messages
+**And** `log.info()` confirms skill was invoked successfully
+**And** test covers at least one workflow skill and one agent skill
+
+---
+
+### Story 6.4: Basic Observability Hooks
+
+As a **developer**,
+I want **hooks that track tool usage and errors**,
+So that **I have visibility into what the SDK is doing**.
+
+**Acceptance Criteria:**
+
+**Given** Skills validation from Story 6.3
+**When** `src/sdk/hooks.ts` is created
+**Then** `createObservabilityHooks()` function returns hook configuration object
+**And** `PreToolUse` hook logs tool name before execution
+**And** `PostToolUse` hook logs tool name and captures result
+**And** `PostToolUseFailure` hook logs tool name and error message
+**And** hooks populate an `ExecutionMetrics` object with tool call history
+**And** `log.debug()` shows hook activity in verbose mode
+**And** metrics include: toolCalls array, errors array, timestamps
+
+---
+
+## Epic 7: Core Orchestrator Functions & Agent Definitions
+
+Construir la infraestructura funcional central para orquestación con SDK.
+
+**Source:** Technical Research - Claude SDK Migration (2026-01-22)
+**Goal:** Tener un módulo de orquestación completo con agentes definidos, métricas, y rollback capability.
+
+### Story 7.1: SDK Orchestrator Module
+
+As a **developer**,
+I want **a central module for SDK-based orchestration**,
+So that **all SDK operations go through a consistent interface**.
+
+**Acceptance Criteria:**
+
+**Given** the SDK foundation from Epic 6
+**When** `src/sdk/orchestrator.ts` is created
+**Then** `createOrchestrator(config)` function returns orchestrator object with methods
+**And** orchestrator has `execute(prompt, options)` method that wraps SDK query
+**And** orchestrator has `executeWithAgent(agentName, prompt)` method for subagent invocation
+**And** orchestrator automatically includes BMAD-standard options (settingSources, cwd, allowedTools)
+**And** orchestrator integrates observability hooks from Story 6.4
+**And** orchestrator tracks session IDs for potential resume capability
+**And** `log.info()` reports orchestrator initialization
+
+---
+
+### Story 7.2: BMAD Agent Definitions
+
+As a **developer**,
+I want **AgentDefinition objects for all BMAD agents**,
+So that **the SDK can invoke specialized subagents programmatically**.
+
+**Acceptance Criteria:**
+
+**Given** SDK orchestrator from Story 7.1
+**When** `src/sdk/agents.ts` is created
+**Then** `bmadAgents` object exports AgentDefinition for: analyst, architect, pm, dev, sm, ux-designer
+**And** each AgentDefinition includes: description, prompt (from agent .md file), tools array, model
+**And** `loadAgentDefinition(agentName)` function reads agent prompt from `_bmad/bmm/agents/{name}.md`
+**And** agent tools are appropriate per agent role (e.g., dev gets Write/Edit, analyst gets WebSearch)
+**And** `log.debug()` shows agent definitions loaded
+**And** agents can be invoked via orchestrator's `executeWithAgent()` method
+
+---
+
+### Story 7.3: Metrics & Cost Tracking
+
+As a **developer**,
+I want **comprehensive metrics and cost tracking for SDK operations**,
+So that **I can monitor usage and detect anomalies**.
+
+**Acceptance Criteria:**
+
+**Given** agent definitions from Story 7.2
+**When** `src/sdk/metrics.ts` is created
+**Then** `createMetricsTracker()` function returns tracker object
+**And** tracker captures per-query metrics: duration, tokens (input/output), cost USD
+**And** tracker captures per-agent metrics: invocation count, total cost per agent
+**And** tracker captures per-tool metrics: call count, success rate, avg latency
+**And** `getMetricsSummary()` returns formatted summary object
+**And** `alertIfCostExceeds(threshold)` logs warning if cost exceeds threshold
+**And** metrics are persisted to `_bmad-output/sdk-metrics.json` after each session
+**And** `log.info()` shows cost summary at end of execution
+
+---
+
+### Story 7.4: Custom MCP Tools (Optional)
+
+As a **developer**,
+I want **custom MCP tools for BMAD-specific operations**,
+So that **the SDK can perform orchestrator-specific actions**.
+
+**Acceptance Criteria:**
+
+**Given** metrics tracking from Story 7.3
+**When** `src/sdk/mcp-tools.ts` is created
+**Then** `createBmadMcpServer()` function returns MCP server configuration
+**And** `update_sprint_status` tool updates story status in sprint-status.yaml
+**And** `get_next_story` tool returns next story to process based on epic filter
+**And** `save_progress` tool persists current execution state
+**And** tools use Zod for input validation
+**And** tools are registered with SDK via `mcpServers` option
+**And** tool naming follows convention: `mcp__bmad-tools__<tool_name>`
+
+---
+
+### Story 7.5: Feature Flag for CLI Rollback
+
+As a **developer**,
+I want **a feature flag to switch between CLI and SDK execution**,
+So that **I can safely rollback if SDK has issues**.
+
+**Acceptance Criteria:**
+
+**Given** custom MCP tools from Story 7.4
+**When** feature flag is implemented
+**Then** `BMAD_USE_SDK` environment variable controls execution mode
+**And** `src/executor/factory.ts` exports `createExecutor()` that returns CLI or SDK executor based on flag
+**And** both executors implement same interface: `execute(prompt, options) => AsyncGenerator<Message>`
+**And** CLI executor wraps existing `executeClaudeCode()` function
+**And** SDK executor wraps orchestrator's `execute()` method
+**And** `log.info()` reports which executor mode is active at startup
+**And** default is `false` (CLI mode) until SDK is validated in production
+
+---
+
+## Epic 8: Workflow Migration & Production Readiness
+
+Migrar los workflows del pipeline a SDK y preparar para producción.
+
+**Source:** Technical Research - Claude SDK Migration (2026-01-22)
+**Goal:** Tener todos los workflows migrados a SDK con feature parity y production-ready.
+
+### Story 8.1: Migrate Create Story Phase to SDK
+
+As a **developer**,
+I want **the Create Story phase to use SDK when enabled**,
+So that **I get streaming visibility during story creation**.
+
+**Acceptance Criteria:**
+
+**Given** feature flag from Story 7.5
+**When** Create Story phase is updated
+**Then** `src/pipeline/create-story.ts` uses executor factory to get appropriate executor
+**And** SDK mode invokes `/bmad:bmm:workflows:create-story` via SDK query
+**And** streaming messages are logged in real-time with `log.debug()`
+**And** completion is detected from SDK result message
+**And** metrics are captured for the phase execution
+**And** existing CLI mode continues to work unchanged
+**And** phase output format is identical between CLI and SDK modes
+
+---
+
+### Story 8.2: Migrate Dev Story Phase to SDK
+
+As a **developer**,
+I want **the Dev Story phase to use SDK when enabled**,
+So that **I get streaming visibility during development**.
+
+**Acceptance Criteria:**
+
+**Given** Create Story migration from Story 8.1
+**When** Dev Story phase is updated
+**Then** `src/pipeline/dev-story.ts` uses executor factory to get appropriate executor
+**And** SDK mode invokes `/bmad:bmm:workflows:dev-story` via SDK query
+**And** streaming messages are logged in real-time with `log.debug()`
+**And** tool usage is tracked (especially Edit, Write, Bash)
+**And** errors are captured with full context from SDK hooks
+**And** existing CLI mode continues to work unchanged
+
+---
+
+### Story 8.3: Migrate Code Review Phase to SDK
+
+As a **developer**,
+I want **the Code Review phase to use SDK when enabled**,
+So that **I get streaming visibility during reviews**.
+
+**Acceptance Criteria:**
+
+**Given** Dev Story migration from Story 8.2
+**When** Code Review phase is updated
+**Then** `src/pipeline/code-review.ts` uses executor factory to get appropriate executor
+**And** SDK mode invokes `/bmad:bmm:workflows:code-review` via SDK query
+**And** streaming messages are logged in real-time with `log.debug()`
+**And** review findings are captured from SDK messages
+**And** existing CLI mode continues to work unchanged
+
+---
+
+### Story 8.4: Full Pipeline Integration with SDK
+
+As a **developer**,
+I want **the entire pipeline to run end-to-end with SDK**,
+So that **I can validate complete workflow execution**.
+
+**Acceptance Criteria:**
+
+**Given** all phases migrated from Stories 8.1-8.3
+**When** pipeline orchestrator is updated
+**Then** `src/pipeline/orchestrator.ts` uses SDK orchestrator when flag is enabled
+**And** session management persists across phases (same session ID)
+**And** cumulative metrics are tracked across all phases
+**And** end-of-pipeline summary shows: total cost, total tokens, duration, stories processed
+**And** `--verbose` flag streams all SDK messages in real-time
+**And** error handling uses SDK's granular error information
+**And** running full epic produces identical results between CLI and SDK modes
+
+---
+
+### Story 8.5: Documentation & CLI Deprecation
+
+As a **developer**,
+I want **updated documentation and a deprecation path for CLI mode**,
+So that **the team can transition to SDK confidently**.
+
+**Acceptance Criteria:**
+
+**Given** full pipeline integration from Story 8.4
+**When** documentation is updated
+**Then** README.md documents SDK mode and `BMAD_USE_SDK` flag
+**And** CHANGELOG.md documents the migration
+**And** `docs/sdk-migration.md` explains differences between CLI and SDK modes
+**And** CLI mode is marked as deprecated in code comments
+**And** deprecation warning is logged when CLI mode is used
+**And** `log.warn()` suggests using SDK mode when CLI is active
+**And** future version (documented) will remove CLI mode entirely
 
 ---
