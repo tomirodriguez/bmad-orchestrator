@@ -29,6 +29,11 @@ export const StoryConfigSchema = z.object({
  * Config file schema - validates the JSON config file structure
  * Used for the new config-based workflow (distinct from CLI-based PipelineConfigSchema)
  */
+/**
+ * Default timeout for Claude execution in milliseconds (10 minutes)
+ */
+export const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
+
 export const ConfigFileSchema = z.object({
 	/** Epic number to process, null means process all epics */
 	epic: z.number().int().positive().nullable().default(null),
@@ -44,6 +49,8 @@ export const ConfigFileSchema = z.object({
 	resume: z.boolean().default(false),
 	/** Use Anthropic SDK instead of Claude Code CLI (SDK has API costs) */
 	useSDK: z.boolean().default(false),
+	/** Timeout for Claude execution in milliseconds */
+	timeout: z.number().int().positive().default(DEFAULT_TIMEOUT_MS),
 });
 
 /**
@@ -57,6 +64,7 @@ export const DEFAULT_CONFIG_FILE = {
 	autoCommit: true,
 	resume: false,
 	useSDK: false,
+	timeout: DEFAULT_TIMEOUT_MS,
 } satisfies ConfigFile;
 
 // Inferred types from schemas

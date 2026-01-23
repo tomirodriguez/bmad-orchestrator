@@ -66,33 +66,25 @@ mock.module("@/sdk/orchestrator", () => ({
 	createOrchestrator: mockCreateOrchestrator,
 }));
 
-// Mock log to capture info and warn calls
+// Mock log to capture info calls
 const logInfoCalls: string[] = [];
-const logWarnCalls: string[] = [];
 const mockLogInfo = mock((msg: string) => {
 	logInfoCalls.push(msg);
 });
 const mockLogDebug = mock(() => {});
-const mockLogWarn = mock((msg: string) => {
-	logWarnCalls.push(msg);
-});
 
 mock.module("@/logger", () => ({
 	log: {
 		info: mockLogInfo,
 		debug: mockLogDebug,
-		warn: mockLogWarn,
+		warn: mock(() => {}),
 		error: mock(() => {}),
 	},
 }));
 
 // Import after mocking
-const {
-	createExecutor,
-	isSDKModeEnabled,
-	BMAD_USE_SDK_ENV_VAR,
-	resetDeprecationWarning,
-} = await import("@/executor/factory");
+const { createExecutor, isSDKModeEnabled, BMAD_USE_SDK_ENV_VAR } =
+	await import("@/executor/factory");
 
 describe("factory", () => {
 	beforeEach(() => {
@@ -102,11 +94,7 @@ describe("factory", () => {
 		mockCreateOrchestrator.mockClear();
 		mockOrchestrator.execute.mockClear();
 		mockLogInfo.mockClear();
-		mockLogWarn.mockClear();
 		logInfoCalls.length = 0;
-		logWarnCalls.length = 0;
-		// Reset deprecation warning flag for each test
-		resetDeprecationWarning();
 	});
 
 	afterEach(() => {
@@ -363,71 +351,4 @@ describe("factory", () => {
 		});
 	});
 
-	describe("CLI mode deprecation warning", () => {
-		test("logs deprecation warning when BMAD_USE_SDK is not set", () => {
-			delete process.env.BMAD_USE_SDK;
-
-			createExecutor();
-
-			expect(logWarnCalls.length).toBe(1);
-			expect(logWarnCalls[0]).toContain("deprecated");
-			expect(logWarnCalls[0]).toContain("v2.0.0");
-			expect(logWarnCalls[0]).toContain("BMAD_USE_SDK=true");
-		});
-
-		test("logs deprecation warning when BMAD_USE_SDK is false", () => {
-			process.env.BMAD_USE_SDK = "false";
-
-			createExecutor();
-
-			expect(logWarnCalls.length).toBe(1);
-			expect(logWarnCalls[0]).toContain("deprecated");
-		});
-
-		test("does not log deprecation warning when BMAD_USE_SDK is true", () => {
-			process.env.BMAD_USE_SDK = "true";
-
-			createExecutor();
-
-			expect(logWarnCalls.length).toBe(0);
-		});
-
-		test("logs warning only once per factory instantiation", () => {
-			delete process.env.BMAD_USE_SDK;
-
-			createExecutor();
-			createExecutor();
-			createExecutor();
-
-			expect(logWarnCalls.length).toBe(1);
-		});
-
-		test("does not log warning when forceSDKMode is true", () => {
-			delete process.env.BMAD_USE_SDK;
-
-			createExecutor({ forceSDKMode: true });
-
-			expect(logWarnCalls.length).toBe(0);
-		});
-
-		test("logs warning when forceSDKMode is false", () => {
-			process.env.BMAD_USE_SDK = "true";
-
-			createExecutor({ forceSDKMode: false });
-
-			expect(logWarnCalls.length).toBe(1);
-			expect(logWarnCalls[0]).toContain("deprecated");
-		});
-
-		test("resetDeprecationWarning allows warning to be shown again", () => {
-			delete process.env.BMAD_USE_SDK;
-
-			createExecutor();
-			expect(logWarnCalls.length).toBe(1);
-
-			resetDeprecationWarning();
-			createExecutor();
-			expect(logWarnCalls.length).toBe(2);
-		});
-	});
 });

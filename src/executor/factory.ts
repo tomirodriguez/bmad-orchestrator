@@ -20,20 +20,6 @@ import { log } from "@/logger";
 export const BMAD_USE_SDK_ENV_VAR = "BMAD_USE_SDK";
 
 /**
- * Flag to track if CLI deprecation warning has been shown
- * Ensures warning only appears once per process
- */
-let cliDeprecationWarningShown = false;
-
-/**
- * Reset the deprecation warning flag
- * Exported for testing purposes only
- */
-export function resetDeprecationWarning(): void {
-	cliDeprecationWarningShown = false;
-}
-
-/**
  * Check if SDK mode is enabled via environment variable
  *
  * Parses BMAD_USE_SDK env var:
@@ -96,13 +82,6 @@ export function createExecutor(options?: ExecutorFactoryOptions): Executor {
 			verbose,
 			...options?.sdkConfig,
 		});
-	}
-
-	if (!cliDeprecationWarningShown) {
-		log.warn(
-			"CLI mode is deprecated and will be removed in v2.0.0. Set BMAD_USE_SDK=true to use SDK mode.",
-		);
-		cliDeprecationWarningShown = true;
 	}
 
 	log.info("Executor mode: CLI");
