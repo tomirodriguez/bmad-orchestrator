@@ -6,6 +6,7 @@ import { Command } from "commander";
 import { OrchestratorError } from "@/errors";
 import { log } from "@/logger";
 import { runPipeline } from "@/pipeline/orchestrator";
+import { initConfig } from "@/config/init";
 import packageJson from "../package.json";
 
 interface RunOptions {
@@ -105,6 +106,31 @@ program
 				process.exit(1);
 			}
 			throw error;
+		}
+	});
+
+program
+	.command("init")
+	.description("Create bmad-orchestrator.config.json with default values")
+	.option("-f, --force", "Overwrite existing file without prompting")
+	.action(async (options: { force?: boolean }) => {
+		try {
+			const result = await initConfig({ force: options.force });
+
+			if (result.skipped) {
+				log.info("Configuration file was not modified");
+			}
+
+			process.exit(0);
+		} catch (error) {
+			if (error instanceof OrchestratorError) {
+				log.error(`${error.code}: ${error.message}`);
+				process.exit(1);
+			}
+			// Wrap unexpected errors in OrchestratorError
+			const message = error instanceof Error ? error.message : String(error);
+			log.error(`FILE_WRITE_ERROR: ${message}`);
+			process.exit(1);
 		}
 	});
 
