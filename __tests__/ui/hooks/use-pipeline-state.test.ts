@@ -23,6 +23,7 @@ describe("use-pipeline-state", () => {
 			expect(state.isPaused).toBe(false);
 			expect(state.totalCostUsd).toBe(0);
 			expect(state.durationMs).toBe(0);
+			expect(state.epics).toEqual([]);
 		});
 	});
 
@@ -220,6 +221,98 @@ describe("use-pipeline-state", () => {
 			expect(newState.storiesCompleted).toBe(3);
 			expect(newState.totalCostUsd).toBe(0.15);
 		});
+
+		test("PIPELINE_START with epics sets epics array", () => {
+			const action: PipelineStateAction = {
+				type: "PIPELINE_START",
+				epicNumber: null,
+				totalStories: 10,
+				epics: [
+					{ epicNumber: 1, title: "Epic 1", storiesTotal: 4, storiesCompleted: 4 },
+					{ epicNumber: 2, title: "Epic 2", storiesTotal: 6, storiesCompleted: 2 },
+				],
+			};
+
+			const newState = pipelineReducer(initialState, action);
+
+			expect(newState.epics).toHaveLength(2);
+			expect(newState.epics[0]).toEqual({
+				epicNumber: 1,
+				title: "Epic 1",
+				storiesTotal: 4,
+				storiesCompleted: 4,
+			});
+		});
+
+		test("STORY_START derives epics from stories", () => {
+			const action: PipelineStateAction = {
+				type: "STORY_START",
+				storyKey: "2-1-auth",
+				phase: "dev-story",
+			};
+
+			const newState = pipelineReducer(initialState, action);
+
+			expect(newState.epics).toHaveLength(1);
+			expect(newState.epics[0]?.epicNumber).toBe(2);
+		});
+
+		test("STORY_COMPLETE updates epic completion count", () => {
+			const stateWithStories: PipelineState = {
+				...initialState,
+				stories: [
+					{ key: "2-1-auth", title: "Auth", status: "in-progress", currentPhase: "code-review" },
+					{ key: "2-2-login", title: "Login", status: "done" },
+				],
+				currentStoryKey: "2-1-auth",
+				epics: [{ epicNumber: 2, title: "Epic 2", storiesTotal: 2, storiesCompleted: 1 }],
+			};
+
+			const action: PipelineStateAction = {
+				type: "STORY_COMPLETE",
+				storyKey: "2-1-auth",
+			};
+
+			const newState = pipelineReducer(stateWithStories, action);
+
+			expect(newState.epics[0]?.storiesCompleted).toBe(2);
+		});
+
+		test("epics are derived from multiple stories across epics", () => {
+			let state = initialState;
+
+			// Add stories from epic 1
+			state = pipelineReducer(state, { type: "STORY_START", storyKey: "1-1-setup", phase: "dev-story" });
+			state = pipelineReducer(state, { type: "STORY_COMPLETE", storyKey: "1-1-setup" });
+
+			// Add stories from epic 2
+			state = pipelineReducer(state, { type: "STORY_START", storyKey: "2-1-auth", phase: "dev-story" });
+
+			expect(state.epics).toHaveLength(2);
+
+			// Explicitly verify each epic exists before checking properties
+			const epic1 = state.epics.find(e => e.epicNumber === 1);
+			const epic2 = state.epics.find(e => e.epicNumber === 2);
+
+			expect(epic1).toBeDefined();
+			expect(epic2).toBeDefined();
+			expect(epic1?.storiesCompleted).toBe(1);
+			expect(epic2?.storiesCompleted).toBe(0);
+		});
+
+		test("handles invalid story key format gracefully", () => {
+			const action: PipelineStateAction = {
+				type: "STORY_START",
+				storyKey: "invalid-format",
+				phase: "dev-story",
+			};
+
+			const newState = pipelineReducer(initialState, action);
+
+			// Story should be added but no epic derived (since key doesn't match pattern)
+			expect(newState.stories).toHaveLength(1);
+			expect(newState.epics).toHaveLength(0);
+		});
 	});
 
 	describe("mapEventToAction", () => {
@@ -236,6 +329,28 @@ describe("use-pipeline-state", () => {
 				type: "PIPELINE_START",
 				epicNumber: 3,
 				totalStories: 4,
+				epics: undefined,
+			});
+		});
+
+		test("maps pipeline:start event with epics", () => {
+			const event: PipelineEvent = {
+				type: "pipeline:start",
+				epicNumber: null,
+				totalStories: 10,
+				epics: [
+					{ epicNumber: 1, title: "Setup", storiesTotal: 4, storiesCompleted: 4 },
+					{ epicNumber: 2, title: "Auth", storiesTotal: 6, storiesCompleted: 2 },
+				],
+			};
+
+			const action = mapEventToAction(event);
+
+			expect(action).toEqual({
+				type: "PIPELINE_START",
+				epicNumber: null,
+				totalStories: 10,
+				epics: event.epics,
 			});
 		});
 
@@ -362,6 +477,7 @@ describe("use-pipeline-state", () => {
 				type: "PIPELINE_START",
 				epicNumber: 1,
 				totalStories: 3,
+				epics: undefined,
 			});
 		});
 

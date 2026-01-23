@@ -1,9 +1,9 @@
 // Root App component for TUI dashboard
-// Composes Dashboard, StoryList, MetricsPanel, and StatusBar
+// Composes Dashboard, views, and StatusBar with mode detection
 
 import { Dashboard } from "./components/dashboard";
-import { StoryList } from "./components/story-list";
-import { MetricsPanel } from "./components/metrics-panel";
+import { SingleEpicView } from "./components/single-epic-view";
+import { AllEpicsView } from "./components/all-epics-view";
 import { StatusBar } from "./components/status-bar";
 import { useKeyboard } from "./hooks/use-keyboard";
 import type { PipelineController } from "@/pipeline/control";
@@ -20,7 +20,9 @@ interface AppProps {
 
 /**
  * Main TUI App component.
- * Renders the complete dashboard with stories, metrics, and controls.
+ * Detects display mode and renders the appropriate view:
+ * - Single Epic View when epicNumber is set
+ * - All Epics View when epicNumber is null
  *
  * @example
  * ```tsx
@@ -39,19 +41,16 @@ interface AppProps {
 export default function App({ state, controller, onExit }: AppProps) {
 	useKeyboard({ controller, onExit });
 
+	// Mode detection: epicNumber !== null = single epic, null = all epics
+	const isSingleEpicMode = state.epicNumber !== null;
+
 	return (
 		<Dashboard epicNumber={state.epicNumber}>
-			<StoryList
-				stories={state.stories}
-				currentStoryKey={state.currentStoryKey}
-			/>
-			<MetricsPanel
-				storiesCompleted={state.storiesCompleted}
-				totalStories={state.totalStories}
-				currentPhase={state.currentPhase}
-				totalCostUsd={state.totalCostUsd}
-				durationMs={state.durationMs}
-			/>
+			{isSingleEpicMode ? (
+				<SingleEpicView state={state} />
+			) : (
+				<AllEpicsView state={state} />
+			)}
 			<StatusBar isPaused={state.isPaused} />
 		</Dashboard>
 	);

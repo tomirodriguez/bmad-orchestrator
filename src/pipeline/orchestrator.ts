@@ -17,6 +17,7 @@ import {
 } from "@/sprint/status-manager";
 import {
 	getAllBacklogStories,
+	getEpicMetadata,
 	parseStoryKey,
 	validateStoryKeyInEpic,
 } from "@/sprint/story-selector";
@@ -461,6 +462,10 @@ export async function runPipeline(
 				? getAllBacklogStories(status, verbose)
 				: getStoriesForEpic(status, epicNumber);
 
+		// Derive epic metadata for TUI display in all-epics mode
+		const epics =
+			epicNumber === null ? getEpicMetadata(status, verbose) : undefined;
+
 		// Emit pipeline:start event
 		emit(
 			eventHandler,
@@ -468,6 +473,7 @@ export async function runPipeline(
 				type: "pipeline:start",
 				epicNumber,
 				totalStories: allStories.length,
+				epics,
 			},
 			verbose,
 		);

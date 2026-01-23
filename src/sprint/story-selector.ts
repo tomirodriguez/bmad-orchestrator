@@ -1,5 +1,6 @@
 import { OrchestratorError } from "@/errors";
 import { log } from "@/logger";
+import type { EpicMetadata } from "@/pipeline/events";
 import type { ParsedStoryKey, SprintStatus, Story } from "./types";
 import { STORY_KEY_PATTERN } from "./types";
 
@@ -206,4 +207,65 @@ export function validateStoryKeyInEpic(
 		`Story "${storyKey}" not found in Epic ${epicNumber}. Available stories: ${availableKeys.join(", ")}`,
 		{ storyKey, epicNumber, availableKeys },
 	);
+}
+
+/**
+ * Derives epic metadata from sprint status for TUI display.
+ *
+ * Groups all stories by epic number and calculates completion stats.
+ * Epics are identified by entries starting with "epic-" prefix.
+ *
+ * @param status - Parsed SprintStatus object
+ * @param verbose - Whether to enable debug logging
+ * @returns Array of EpicMetadata sorted by epic number
+ */
+export function getEpicMetadata(
+	status: SprintStatus,
+	verbose: boolean = false,
+): EpicMetadata[] {
+	log.debug("Deriving epic metadata from sprint status", verbose);
+
+	const epicMap = new Map<
+		number,
+		{ total: number; completed: number; title: string }
+	>();
+
+	// Scan all entries to count stories per epic
+	for (const [key, storyStatus] of Object.entries(status.development_status)) {
+		const parsed = parseStoryKey(key);
+
+		// Skip if not a valid story key (epic entries, retrospectives, etc.)
+		if (!parsed) continue;
+
+		const { epicNumber } = parsed;
+		const existing = epicMap.get(epicNumber) ?? {
+			total: 0,
+			completed: 0,
+			title: `Epic ${epicNumber}`,
+		};
+
+		existing.total += 1;
+		if (storyStatus === "done") {
+			existing.completed += 1;
+		}
+
+		epicMap.set(epicNumber, existing);
+	}
+
+	// Convert to array sorted by epic number
+	const epics: EpicMetadata[] = Array.from(epicMap.entries())
+		.sort(([a], [b]) => a - b)
+		.map(([epicNumber, data]) => ({
+			epicNumber,
+			title: data.title,
+			storiesTotal: data.total,
+			storiesCompleted: data.completed,
+		}));
+
+	log.debug(
+		`Derived metadata for ${epics.length} epics: ${epics.map((e) => `Epic ${e.epicNumber} (${e.storiesCompleted}/${e.storiesTotal})`).join(", ")}`,
+		verbose,
+	);
+
+	return epics;
 }

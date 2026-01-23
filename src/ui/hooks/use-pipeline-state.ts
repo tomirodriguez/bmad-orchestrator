@@ -1,5 +1,9 @@
 import { useReducer, useCallback } from "react";
-import type { PipelineEvent, PipelineEventHandler } from "@/pipeline/events";
+import type {
+	PipelineEvent,
+	PipelineEventHandler,
+	EpicMetadata,
+} from "@/pipeline/events";
 import type { Phase, PhaseMetrics } from "@/pipeline/types";
 
 /**
@@ -14,6 +18,20 @@ export interface StoryState {
 	status: string;
 	/** Current phase if story is active */
 	currentPhase?: Phase;
+}
+
+/**
+ * Represents progress for a single epic in all-epics view
+ */
+export interface EpicState {
+	/** Epic number (1-based) */
+	epicNumber: number;
+	/** Epic title derived from first story or "Epic {n}" */
+	title: string;
+	/** Total stories in this epic */
+	storiesTotal: number;
+	/** Completed stories in this epic */
+	storiesCompleted: number;
 }
 
 /**
@@ -38,13 +56,20 @@ export interface PipelineState {
 	totalCostUsd: number;
 	/** Total duration in milliseconds */
 	durationMs: number;
+	/** Epic progress data for all-epics mode */
+	epics: EpicState[];
 }
 
 /**
  * Actions that can be dispatched to update pipeline state
  */
 export type PipelineStateAction =
-	| { type: "PIPELINE_START"; epicNumber: number | null; totalStories: number }
+	| {
+			type: "PIPELINE_START";
+			epicNumber: number | null;
+			totalStories: number;
+			epics?: EpicMetadata[];
+	  }
 	| { type: "STORY_START"; storyKey: string; phase: Phase }
 	| {
 			type: "STORY_PHASE_COMPLETE";
@@ -72,7 +97,47 @@ export function createInitialState(): PipelineState {
 		isPaused: false,
 		totalCostUsd: 0,
 		durationMs: 0,
+		epics: [],
 	};
+}
+
+/**
+ * Derives epic progress data from the current stories list.
+ * Groups stories by epic number and calculates completion stats.
+ *
+ * Note: This is intentionally similar to getEpicMetadata in story-selector.ts
+ * but works with TUI StoryState[] instead of SprintStatus YAML data.
+ * The TUI needs to derive epic progress from its local state representation.
+ */
+function deriveEpicsFromStories(stories: StoryState[]): EpicState[] {
+	const epicMap = new Map<
+		number,
+		{ total: number; completed: number; title: string }
+	>();
+
+	for (const story of stories) {
+		const firstPart = story.key.split("-")[0] ?? "";
+		const epicNum = Number.parseInt(firstPart, 10);
+		if (Number.isNaN(epicNum)) continue;
+
+		const existing = epicMap.get(epicNum) ?? {
+			total: 0,
+			completed: 0,
+			title: `Epic ${epicNum}`,
+		};
+		existing.total += 1;
+		if (story.status === "done") existing.completed += 1;
+		epicMap.set(epicNum, existing);
+	}
+
+	return Array.from(epicMap.entries())
+		.sort(([a], [b]) => a - b)
+		.map(([epicNumber, data]) => ({
+			epicNumber,
+			title: data.title,
+			storiesTotal: data.total,
+			storiesCompleted: data.completed,
+		}));
 }
 
 /**
@@ -83,12 +148,24 @@ export function pipelineReducer(
 	action: PipelineStateAction,
 ): PipelineState {
 	switch (action.type) {
-		case "PIPELINE_START":
+		case "PIPELINE_START": {
+			// Use provided epics if available, otherwise keep existing
+			const epics: EpicState[] = action.epics
+				? action.epics.map((e) => ({
+						epicNumber: e.epicNumber,
+						title: e.title,
+						storiesTotal: e.storiesTotal,
+						storiesCompleted: e.storiesCompleted,
+					}))
+				: state.epics;
+
 			return {
 				...state,
 				epicNumber: action.epicNumber,
 				totalStories: action.totalStories,
+				epics,
 			};
+		}
 
 		case "STORY_START": {
 			const existingIndex = state.stories.findIndex(
@@ -111,6 +188,7 @@ export function pipelineReducer(
 					stories: updatedStories,
 					currentStoryKey: action.storyKey,
 					currentPhase: action.phase,
+					epics: deriveEpicsFromStories(updatedStories),
 				};
 			}
 
@@ -122,11 +200,13 @@ export function pipelineReducer(
 				currentPhase: action.phase,
 			};
 
+			const updatedStories = [...state.stories, newStory];
 			return {
 				...state,
-				stories: [...state.stories, newStory],
+				stories: updatedStories,
 				currentStoryKey: action.storyKey,
 				currentPhase: action.phase,
+				epics: deriveEpicsFromStories(updatedStories),
 			};
 		}
 
@@ -162,6 +242,7 @@ export function pipelineReducer(
 				storiesCompleted: state.storiesCompleted + 1,
 				currentStoryKey: null,
 				currentPhase: null,
+				epics: deriveEpicsFromStories(updatedStories),
 			};
 		}
 
@@ -177,6 +258,7 @@ export function pipelineReducer(
 				stories: updatedStories,
 				currentStoryKey: null,
 				currentPhase: null,
+				epics: deriveEpicsFromStories(updatedStories),
 			};
 		}
 
@@ -205,6 +287,7 @@ export function mapEventToAction(event: PipelineEvent): PipelineStateAction {
 				type: "PIPELINE_START",
 				epicNumber: event.epicNumber,
 				totalStories: event.totalStories,
+				epics: event.epics,
 			};
 
 		case "story:start":

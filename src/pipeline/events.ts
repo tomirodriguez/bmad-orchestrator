@@ -2,12 +2,32 @@ import { log } from "@/logger";
 import type { Phase, PhaseMetrics, PipelineResult } from "./types";
 
 /**
+ * Epic metadata for TUI display in all-epics mode
+ */
+export interface EpicMetadata {
+	/** Epic number (1-based) */
+	epicNumber: number;
+	/** Epic title */
+	title: string;
+	/** Total stories in this epic */
+	storiesTotal: number;
+	/** Completed stories in this epic */
+	storiesCompleted: number;
+}
+
+/**
  * Events emitted by the pipeline orchestrator for TUI observation.
  * These events enable the TUI to track pipeline state without
  * modifying core orchestration logic.
  */
 export type PipelineEvent =
-	| { type: "pipeline:start"; epicNumber: number | null; totalStories: number }
+	| {
+			type: "pipeline:start";
+			epicNumber: number | null;
+			totalStories: number;
+			/** Optional epic metadata for all-epics mode */
+			epics?: EpicMetadata[];
+	  }
 	| { type: "story:start"; storyKey: string; phase: Phase }
 	| {
 			type: "story:phase-complete";
