@@ -80,7 +80,7 @@ development_status:
   epic-6: in-progress
   6-1-sdk-setup-dependencies: done
   6-2-basic-sdk-query-with-streaming: done
-  6-3-bmad-skills-compatibility-validation: backlog
+  6-3-bmad-skills-compatibility-validation: in-progress
   6-4-basic-observability-hooks: backlog
   epic-6-retrospective: optional
 
