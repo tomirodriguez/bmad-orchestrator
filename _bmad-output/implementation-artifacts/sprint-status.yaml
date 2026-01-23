@@ -111,6 +111,6 @@ development_status:
   9-1-config-schema-validation: done
   9-2-config-file-reader: done
   9-3-init-command: done
-  9-4-remove-cli-flags-from-run-command: backlog
+  9-4-remove-cli-flags-from-run-command: done
   9-5-update-pipeline-to-support-all-epics-mode: backlog
   epic-9-retrospective: optional

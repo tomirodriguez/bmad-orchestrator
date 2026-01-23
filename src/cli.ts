@@ -2,41 +2,14 @@
  * BMAD Orchestrator CLI Entry Point
  */
 
+import path from "node:path";
 import { Command } from "commander";
 import { OrchestratorError } from "@/errors";
 import { log } from "@/logger";
 import { runPipeline } from "@/pipeline/orchestrator";
 import { initConfig } from "@/config/init";
+import { loadConfigFile, CONFIG_FILE_NAME } from "@/config/loader";
 import packageJson from "../package.json";
-
-interface RunOptions {
-	epic: string;
-	verbose: boolean;
-	onError: "abort" | "retry" | "skip";
-	resume: boolean;
-	noCommit: boolean;
-	fromStory?: string;
-}
-
-/**
- * Validates that epic number is a positive integer
- */
-function validateEpicNumber(value: string): number {
-	const epicNumber = parseInt(value, 10);
-	if (Number.isNaN(epicNumber)) {
-		throw new OrchestratorError(
-			"INVALID_EPIC_NUMBER",
-			`Epic must be a number, got: "${value}"`,
-		);
-	}
-	if (epicNumber < 1) {
-		throw new OrchestratorError(
-			"INVALID_EPIC_NUMBER",
-			`Epic must be a positive integer, got: ${epicNumber}`,
-		);
-	}
-	return epicNumber;
-}
 
 const program = new Command();
 
@@ -47,48 +20,48 @@ program
 
 program
 	.command("run")
-	.description("Run the orchestration pipeline for an epic")
-	.requiredOption("-e, --epic <number>", "Epic number to process")
-	.option("-v, --verbose", "Enable verbose debug output", false)
-	.option(
-		"--on-error <mode>",
-		"Error handling mode (abort, retry, skip)",
-		(value: string) => {
-			if (value !== "abort" && value !== "retry" && value !== "skip") {
-				throw new Error(
-					`Invalid on-error mode: "${value}". Valid modes: abort, retry, skip`,
+	.description(
+		`Run the orchestration pipeline. Options are read from ${CONFIG_FILE_NAME}. Run 'init' to create a config file.`,
+	)
+	.action(async () => {
+		try {
+			// Check if config file exists for logging purposes
+			const configPath = path.join(process.cwd(), CONFIG_FILE_NAME);
+			const configExists = await Bun.file(configPath).exists();
+
+			// Load config (returns defaults if no file)
+			// Note: verbose=false initially since we don't know config.verbose yet
+			const config = await loadConfigFile();
+
+			// Log config source (AC4, AC5)
+			if (configExists) {
+				log.info(`Using config from ${CONFIG_FILE_NAME}`);
+			} else {
+				log.info("Using default config");
+			}
+
+			// Validate epic is not null (until Story 9.5 implements all-epics mode)
+			if (config.epic === null) {
+				throw new OrchestratorError(
+					"CONFIG_INVALID",
+					"Epic must be specified in config (all-epics mode not yet implemented)",
+					{ epic: config.epic },
 				);
 			}
-			return value;
-		},
-		"abort",
-	)
-	.option(
-		"-r, --resume",
-		"Auto-resume from previous progress without prompting",
-		false,
-	)
-	.option("--no-commit", "Disable auto-commit after story completion", false)
-	.option(
-		"-f, --from-story <key>",
-		"Start from specific story (e.g., 1-3 or 1-3-setup)",
-	)
-	.action(async (options: RunOptions) => {
-		try {
-			const epicNumber = validateEpicNumber(options.epic);
 
-			log.info(`BMAD Orchestrator starting for Epic ${epicNumber}`);
+			log.info(`BMAD Orchestrator starting for Epic ${config.epic}`);
 			log.debug(
-				`Options: verbose=${options.verbose}, onError=${options.onError}`,
-				options.verbose,
+				`Config: verbose=${config.verbose}, onError=${config.onError}`,
+				config.verbose,
 			);
 
-			const result = await runPipeline(epicNumber, {
-				verbose: options.verbose,
-				onError: options.onError,
-				resume: options.resume,
-				noCommit: options.noCommit,
-				fromStory: options.fromStory,
+			// Map config values to runPipeline parameters (AC3)
+			const result = await runPipeline(config.epic, {
+				verbose: config.verbose,
+				onError: config.onError,
+				resume: config.resume,
+				noCommit: !config.autoCommit, // INVERTED: autoCommit=true means noCommit=false
+				fromStory: config.fromStory ?? undefined, // null → undefined
 			});
 
 			if (!result.success) {
