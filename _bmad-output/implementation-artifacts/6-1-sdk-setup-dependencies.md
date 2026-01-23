@@ -53,11 +53,11 @@ So that **I can start building SDK-based orchestration**.
   - [x] Run `bun run src/cli.ts --version` - version must display
   - [x] Verify no regressions in existing functionality
 
-- [ ] Task 6: Add basic SDK integration test (AC: #1, #5)
-  - [ ] Create `__tests__/sdk/types.test.ts`
-  - [ ] Add tests verifying types are correctly exported
-  - [ ] Add test verifying SDK package can be imported
-  - [ ] Run `bun test` - all tests including new ones must pass
+- [x] Task 6: Add basic SDK integration test (AC: #1, #5)
+  - [x] Create `__tests__/sdk/types.test.ts`
+  - [x] Add tests verifying types are correctly exported
+  - [x] Add test verifying SDK package can be imported
+  - [x] Run `bun test` - all tests including new ones must pass
 
 ## Dev Notes
 
