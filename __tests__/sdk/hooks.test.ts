@@ -1,15 +1,14 @@
-import { describe, test, expect, beforeEach, spyOn } from 'bun:test'
+import { describe, test, expect, spyOn } from 'bun:test'
 import { log } from '@/logger'
-
-// Import after module is created - we'll write the tests first (RED phase)
-// These imports will fail until we create the hooks module
+import {
+  createObservabilityHooks,
+  ObservabilityMetricsCollector,
+  DEFAULT_HOOK_OPTIONS,
+} from '@/sdk/hooks'
 
 describe('ObservabilityMetricsCollector', () => {
-  // Will import: ObservabilityMetricsCollector from '@/sdk/hooks'
-
   describe('recordToolStart', () => {
-    test('records start time for tool use ID', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('records start time for tool use ID', () => {
       const collector = new ObservabilityMetricsCollector()
 
       collector.recordToolStart('tool_123')
@@ -22,8 +21,7 @@ describe('ObservabilityMetricsCollector', () => {
   })
 
   describe('recordToolSuccess', () => {
-    test('adds successful tool call to metrics (AC #4, #6)', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('adds successful tool call to metrics (AC #4, #6)', () => {
       const collector = new ObservabilityMetricsCollector()
 
       collector.recordToolStart('tool_123')
@@ -37,7 +35,6 @@ describe('ObservabilityMetricsCollector', () => {
     })
 
     test('calculates latency correctly (AC #8)', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
       const collector = new ObservabilityMetricsCollector()
 
       collector.recordToolStart('tool_123')
@@ -49,8 +46,7 @@ describe('ObservabilityMetricsCollector', () => {
       expect(metrics.toolCalls[0]?.latencyMs).toBeGreaterThanOrEqual(0)
     })
 
-    test('includes timestamp in tool call metric (AC #8)', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('includes timestamp in tool call metric (AC #8)', () => {
       const collector = new ObservabilityMetricsCollector()
 
       collector.recordToolStart('tool_123')
@@ -60,8 +56,7 @@ describe('ObservabilityMetricsCollector', () => {
       expect(metrics.toolCalls[0]?.timestamp).toBeInstanceOf(Date)
     })
 
-    test('handles missing start time gracefully', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('handles missing start time gracefully', () => {
       const collector = new ObservabilityMetricsCollector()
 
       // No recordToolStart called - should still work
@@ -74,8 +69,7 @@ describe('ObservabilityMetricsCollector', () => {
   })
 
   describe('recordToolFailure', () => {
-    test('adds failed tool call to metrics (AC #5, #6)', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('adds failed tool call to metrics (AC #5, #6)', () => {
       const collector = new ObservabilityMetricsCollector()
 
       collector.recordToolStart('tool_456')
@@ -87,8 +81,7 @@ describe('ObservabilityMetricsCollector', () => {
       expect(metrics.toolCalls[0]?.tool).toBe('Write')
     })
 
-    test('adds error message to errors array (AC #8)', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('adds error message to errors array (AC #8)', () => {
       const collector = new ObservabilityMetricsCollector()
 
       collector.recordToolStart('tool_456')
@@ -98,8 +91,7 @@ describe('ObservabilityMetricsCollector', () => {
       expect(metrics.errors).toContain('Permission denied')
     })
 
-    test('includes timestamp in failed tool call (AC #8)', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('includes timestamp in failed tool call (AC #8)', () => {
       const collector = new ObservabilityMetricsCollector()
 
       collector.recordToolStart('tool_456')
@@ -111,8 +103,7 @@ describe('ObservabilityMetricsCollector', () => {
   })
 
   describe('getMetrics', () => {
-    test('returns copy of metrics to prevent mutation', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('returns copy of metrics to prevent mutation', () => {
       const collector = new ObservabilityMetricsCollector()
 
       collector.recordToolStart('tool_1')
@@ -126,8 +117,7 @@ describe('ObservabilityMetricsCollector', () => {
       expect(metrics1.errors).not.toBe(metrics2.errors)
     })
 
-    test('returns structure compatible with ExecutionMetrics (AC #6)', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('returns structure compatible with ExecutionMetrics (AC #6)', () => {
       const collector = new ObservabilityMetricsCollector()
 
       const metrics = collector.getMetrics()
@@ -140,8 +130,7 @@ describe('ObservabilityMetricsCollector', () => {
   })
 
   describe('reset', () => {
-    test('clears all collected metrics', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('clears all collected metrics', () => {
       const collector = new ObservabilityMetricsCollector()
 
       collector.recordToolStart('tool_1')
@@ -156,8 +145,7 @@ describe('ObservabilityMetricsCollector', () => {
       expect(metrics.errors).toHaveLength(0)
     })
 
-    test('clears pending calls', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('clears pending calls', () => {
       const collector = new ObservabilityMetricsCollector()
 
       collector.recordToolStart('tool_pending')
@@ -171,8 +159,7 @@ describe('ObservabilityMetricsCollector', () => {
   })
 
   describe('concurrent tool calls', () => {
-    test('handles multiple concurrent tool calls correctly (AC #6)', async () => {
-      const { ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('handles multiple concurrent tool calls correctly (AC #6)', () => {
       const collector = new ObservabilityMetricsCollector()
 
       // Start multiple tools
@@ -193,24 +180,48 @@ describe('ObservabilityMetricsCollector', () => {
 })
 
 describe('createObservabilityHooks', () => {
-  test('returns hook configuration object with correct structure (AC #1, #2)', async () => {
-    const { createObservabilityHooks } = await import('@/sdk/hooks')
-    const hooks = createObservabilityHooks()
+  test('returns hooks and collector (AC #1, #2)', () => {
+    const result = createObservabilityHooks()
 
-    expect(hooks).toHaveProperty('preToolUse')
-    expect(hooks).toHaveProperty('postToolUse')
-    expect(hooks).toHaveProperty('postToolUseFailure')
-    expect(typeof hooks.preToolUse).toBe('function')
-    expect(typeof hooks.postToolUse).toBe('function')
-    expect(typeof hooks.postToolUseFailure).toBe('function')
+    expect(result).toHaveProperty('hooks')
+    expect(result).toHaveProperty('collector')
+    expect(result.hooks).toHaveProperty('preToolUse')
+    expect(result.hooks).toHaveProperty('postToolUse')
+    expect(result.hooks).toHaveProperty('postToolUseFailure')
+    expect(typeof result.hooks.preToolUse).toBe('function')
+    expect(typeof result.hooks.postToolUse).toBe('function')
+    expect(typeof result.hooks.postToolUseFailure).toBe('function')
+    expect(result.collector).toBeInstanceOf(ObservabilityMetricsCollector)
+  })
+
+  test('collector allows retrieving metrics without external collector (AC #6)', () => {
+    const { hooks, collector } = createObservabilityHooks()
+
+    hooks.preToolUse({
+      tool: 'Read',
+      input: { path: '/test.ts' },
+      toolUseId: 'toolu_123',
+      sessionId: 'sess_abc',
+    })
+
+    hooks.postToolUse({
+      tool: 'Read',
+      input: { path: '/test.ts' },
+      toolUseId: 'toolu_123',
+      sessionId: 'sess_abc',
+      result: 'content',
+    })
+
+    const metrics = collector.getMetrics()
+    expect(metrics.toolCalls).toHaveLength(1)
+    expect(metrics.toolCalls[0]?.tool).toBe('Read')
   })
 
   describe('preToolUse hook (AC #3, #7)', () => {
-    test('logs tool name in debug mode when verbose is true', async () => {
-      const { createObservabilityHooks } = await import('@/sdk/hooks')
+    test('logs tool name in debug mode when verbose is true', () => {
       const debugSpy = spyOn(log, 'debug')
 
-      const hooks = createObservabilityHooks({ verbose: true })
+      const { hooks } = createObservabilityHooks({ verbose: true })
 
       hooks.preToolUse({
         tool: 'Read',
@@ -227,10 +238,9 @@ describe('createObservabilityHooks', () => {
       expect(matchingCall).toBeDefined()
     })
 
-    test('records tool start timestamp in collector', async () => {
-      const { createObservabilityHooks, ObservabilityMetricsCollector } = await import('@/sdk/hooks')
-      const collector = new ObservabilityMetricsCollector()
-      const hooks = createObservabilityHooks({ metricsCollector: collector })
+    test('records tool start timestamp in collector', () => {
+      const externalCollector = new ObservabilityMetricsCollector()
+      const { hooks } = createObservabilityHooks({ metricsCollector: externalCollector })
 
       hooks.preToolUse({
         tool: 'Read',
@@ -248,18 +258,17 @@ describe('createObservabilityHooks', () => {
         result: 'content',
       })
 
-      const metrics = collector.getMetrics()
+      const metrics = externalCollector.getMetrics()
       expect(metrics.toolCalls).toHaveLength(1)
       expect(metrics.toolCalls[0]?.latencyMs).toBeGreaterThanOrEqual(0)
     })
   })
 
   describe('postToolUse hook (AC #4, #6, #7)', () => {
-    test('logs tool completion in debug mode', async () => {
-      const { createObservabilityHooks, ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('logs tool completion in debug mode', () => {
       const debugSpy = spyOn(log, 'debug')
-      const collector = new ObservabilityMetricsCollector()
-      const hooks = createObservabilityHooks({ verbose: true, metricsCollector: collector })
+      const externalCollector = new ObservabilityMetricsCollector()
+      const { hooks } = createObservabilityHooks({ verbose: true, metricsCollector: externalCollector })
 
       hooks.preToolUse({
         tool: 'Read',
@@ -283,10 +292,8 @@ describe('createObservabilityHooks', () => {
       expect(matchingCall).toBeDefined()
     })
 
-    test('captures result in metrics (AC #6)', async () => {
-      const { createObservabilityHooks, ObservabilityMetricsCollector } = await import('@/sdk/hooks')
-      const collector = new ObservabilityMetricsCollector()
-      const hooks = createObservabilityHooks({ metricsCollector: collector })
+    test('captures result in metrics (AC #6)', () => {
+      const { hooks, collector } = createObservabilityHooks()
 
       hooks.preToolUse({
         tool: 'Read',
@@ -310,9 +317,7 @@ describe('createObservabilityHooks', () => {
     })
 
     test('calculates latency from start timestamp (AC #8)', async () => {
-      const { createObservabilityHooks, ObservabilityMetricsCollector } = await import('@/sdk/hooks')
-      const collector = new ObservabilityMetricsCollector()
-      const hooks = createObservabilityHooks({ metricsCollector: collector })
+      const { hooks, collector } = createObservabilityHooks()
 
       hooks.preToolUse({
         tool: 'Read',
@@ -337,11 +342,9 @@ describe('createObservabilityHooks', () => {
   })
 
   describe('postToolUseFailure hook (AC #5, #6, #7)', () => {
-    test('logs error with log.error (AC #5)', async () => {
-      const { createObservabilityHooks, ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+    test('logs error with log.error (AC #5)', () => {
       const errorSpy = spyOn(log, 'error')
-      const collector = new ObservabilityMetricsCollector()
-      const hooks = createObservabilityHooks({ metricsCollector: collector })
+      const { hooks } = createObservabilityHooks()
 
       hooks.preToolUse({
         tool: 'Write',
@@ -369,10 +372,8 @@ describe('createObservabilityHooks', () => {
       expect(matchingCall).toBeDefined()
     })
 
-    test('adds error to metrics errors array (AC #8)', async () => {
-      const { createObservabilityHooks, ObservabilityMetricsCollector } = await import('@/sdk/hooks')
-      const collector = new ObservabilityMetricsCollector()
-      const hooks = createObservabilityHooks({ metricsCollector: collector })
+    test('adds error to metrics errors array (AC #8)', () => {
+      const { hooks, collector } = createObservabilityHooks()
 
       hooks.preToolUse({
         tool: 'Write',
@@ -393,10 +394,8 @@ describe('createObservabilityHooks', () => {
       expect(metrics.errors).toContain('Permission denied')
     })
 
-    test('marks tool call as failed in metrics (AC #6)', async () => {
-      const { createObservabilityHooks, ObservabilityMetricsCollector } = await import('@/sdk/hooks')
-      const collector = new ObservabilityMetricsCollector()
-      const hooks = createObservabilityHooks({ metricsCollector: collector })
+    test('marks tool call as failed in metrics (AC #6)', () => {
+      const { hooks, collector } = createObservabilityHooks()
 
       hooks.preToolUse({
         tool: 'Write',
@@ -418,10 +417,34 @@ describe('createObservabilityHooks', () => {
       expect(metrics.toolCalls[0]?.success).toBe(false)
     })
 
-    test('handles error without message gracefully', async () => {
-      const { createObservabilityHooks, ObservabilityMetricsCollector } = await import('@/sdk/hooks')
-      const collector = new ObservabilityMetricsCollector()
-      const hooks = createObservabilityHooks({ metricsCollector: collector })
+    test('handles error with empty message gracefully', () => {
+      const { hooks, collector } = createObservabilityHooks()
+
+      hooks.preToolUse({
+        tool: 'Write',
+        input: {},
+        toolUseId: 'toolu_456',
+        sessionId: 'sess_abc',
+      })
+
+      // Create error with empty message
+      const errorWithEmptyMessage = new Error('')
+      hooks.postToolUseFailure({
+        tool: 'Write',
+        input: {},
+        toolUseId: 'toolu_456',
+        sessionId: 'sess_abc',
+        error: errorWithEmptyMessage,
+      })
+
+      const metrics = collector.getMetrics()
+      expect(metrics.errors).toHaveLength(1)
+      // Should use fallback message 'Unknown error' instead of empty string
+      expect(metrics.errors[0]).toBe('Unknown error')
+    })
+
+    test('handles error without message property gracefully', () => {
+      const { hooks, collector } = createObservabilityHooks()
 
       hooks.preToolUse({
         tool: 'Write',
@@ -442,40 +465,17 @@ describe('createObservabilityHooks', () => {
 
       const metrics = collector.getMetrics()
       expect(metrics.errors).toHaveLength(1)
-      // Should use fallback message
-      expect(typeof metrics.errors[0]).toBe('string')
+      expect(metrics.errors[0]).toBe('Unknown error')
     })
   })
 
   describe('options handling', () => {
-    test('creates internal collector when none provided', async () => {
-      const { createObservabilityHooks } = await import('@/sdk/hooks')
-      const hooks = createObservabilityHooks()
+    test('uses provided metrics collector instead of creating new one', () => {
+      const externalCollector = new ObservabilityMetricsCollector()
+      const { hooks, collector } = createObservabilityHooks({ metricsCollector: externalCollector })
 
-      // Should not throw when using hooks without external collector
-      hooks.preToolUse({
-        tool: 'Read',
-        input: {},
-        toolUseId: 'toolu_123',
-        sessionId: 'sess_abc',
-      })
-
-      hooks.postToolUse({
-        tool: 'Read',
-        input: {},
-        toolUseId: 'toolu_123',
-        sessionId: 'sess_abc',
-        result: 'ok',
-      })
-
-      // Should complete without errors
-      expect(true).toBe(true)
-    })
-
-    test('uses provided metrics collector', async () => {
-      const { createObservabilityHooks, ObservabilityMetricsCollector } = await import('@/sdk/hooks')
-      const collector = new ObservabilityMetricsCollector()
-      const hooks = createObservabilityHooks({ metricsCollector: collector })
+      // The returned collector should be the same as the external one
+      expect(collector).toBe(externalCollector)
 
       hooks.preToolUse({
         tool: 'Read',
@@ -492,18 +492,19 @@ describe('createObservabilityHooks', () => {
         result: 'content',
       })
 
-      // Verify collector received the data
-      const metrics = collector.getMetrics()
-      expect(metrics.toolCalls).toHaveLength(1)
+      // Verify both references point to the same data
+      const metricsFromReturned = collector.getMetrics()
+      const metricsFromExternal = externalCollector.getMetrics()
+      expect(metricsFromReturned.toolCalls).toHaveLength(1)
+      expect(metricsFromExternal.toolCalls).toHaveLength(1)
     })
 
-    test('respects verbose flag for debug logging (AC #7)', async () => {
-      const { createObservabilityHooks } = await import('@/sdk/hooks')
+    test('respects verbose flag for debug logging (AC #7)', () => {
       const debugSpy = spyOn(log, 'debug')
 
       // With verbose: false
-      const hooksQuiet = createObservabilityHooks({ verbose: false })
-      hooksQuiet.preToolUse({
+      const { hooks } = createObservabilityHooks({ verbose: false })
+      hooks.preToolUse({
         tool: 'Read',
         input: {},
         toolUseId: 'toolu_quiet',
@@ -522,24 +523,18 @@ describe('createObservabilityHooks', () => {
 })
 
 describe('DEFAULT_HOOK_OPTIONS', () => {
-  test('has verbose set to false', async () => {
-    const { DEFAULT_HOOK_OPTIONS } = await import('@/sdk/hooks')
-
+  test('has verbose set to false', () => {
     expect(DEFAULT_HOOK_OPTIONS.verbose).toBe(false)
   })
 
-  test('has metricsCollector as undefined', async () => {
-    const { DEFAULT_HOOK_OPTIONS } = await import('@/sdk/hooks')
-
+  test('has metricsCollector as undefined', () => {
     expect(DEFAULT_HOOK_OPTIONS.metricsCollector).toBeUndefined()
   })
 })
 
 describe('Interface exports (AC #1, #2)', () => {
-  test('exports ObservabilityHooks interface type', async () => {
-    // Type-only test - if this compiles, the interface exists
-    const { createObservabilityHooks } = await import('@/sdk/hooks')
-    const hooks = createObservabilityHooks()
+  test('exports ObservabilityHooks interface type', () => {
+    const { hooks } = createObservabilityHooks()
 
     // Type check: hooks should match ObservabilityHooks interface
     const _typeCheck: {
@@ -551,22 +546,27 @@ describe('Interface exports (AC #1, #2)', () => {
     expect(_typeCheck).toBeDefined()
   })
 
-  test('exports HookOptions interface type', async () => {
-    const { createObservabilityHooks, ObservabilityMetricsCollector } = await import('@/sdk/hooks')
+  test('exports CreateObservabilityHooksResult interface type', () => {
+    const result = createObservabilityHooks()
 
+    // Type check: result should have hooks and collector
+    expect(result.hooks).toBeDefined()
+    expect(result.collector).toBeDefined()
+  })
+
+  test('exports HookOptions interface type', () => {
     // Type check: options should match HookOptions interface
-    const options: { verbose?: boolean; metricsCollector?: InstanceType<typeof ObservabilityMetricsCollector> } = {
+    const options: { verbose?: boolean; metricsCollector?: ObservabilityMetricsCollector } = {
       verbose: true,
       metricsCollector: new ObservabilityMetricsCollector(),
     }
 
-    const hooks = createObservabilityHooks(options)
+    const { hooks } = createObservabilityHooks(options)
     expect(hooks).toBeDefined()
   })
 
-  test('exports PreToolUseContext interface type', async () => {
-    const { createObservabilityHooks } = await import('@/sdk/hooks')
-    const hooks = createObservabilityHooks()
+  test('exports PreToolUseContext interface type', () => {
+    const { hooks } = createObservabilityHooks()
 
     const context: { tool: string; input: unknown; toolUseId: string; sessionId: string } = {
       tool: 'Read',
@@ -580,9 +580,8 @@ describe('Interface exports (AC #1, #2)', () => {
     expect(true).toBe(true)
   })
 
-  test('exports PostToolUseContext interface type', async () => {
-    const { createObservabilityHooks } = await import('@/sdk/hooks')
-    const hooks = createObservabilityHooks()
+  test('exports PostToolUseContext interface type', () => {
+    const { hooks } = createObservabilityHooks()
 
     const context: { tool: string; input: unknown; toolUseId: string; sessionId: string; result: unknown } = {
       tool: 'Read',
@@ -597,9 +596,8 @@ describe('Interface exports (AC #1, #2)', () => {
     expect(true).toBe(true)
   })
 
-  test('exports PostToolUseFailureContext interface type', async () => {
-    const { createObservabilityHooks } = await import('@/sdk/hooks')
-    const hooks = createObservabilityHooks()
+  test('exports PostToolUseFailureContext interface type', () => {
+    const { hooks } = createObservabilityHooks()
 
     const context: { tool: string; input: unknown; toolUseId: string; sessionId: string; error: Error } = {
       tool: 'Write',

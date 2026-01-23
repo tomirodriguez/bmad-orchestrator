@@ -137,28 +137,42 @@ export class ObservabilityMetricsCollector {
 }
 
 /**
+ * Result of creating observability hooks
+ * Includes both the hooks and the collector for metrics retrieval
+ */
+export interface CreateObservabilityHooksResult {
+  /** Hook handlers for SDK */
+  hooks: ObservabilityHooks
+  /** Metrics collector - use getMetrics() to retrieve collected data */
+  collector: ObservabilityMetricsCollector
+}
+
+/**
  * Create observability hooks for SDK tool tracking
  *
+ * Returns both the hooks and the collector so you can retrieve metrics
+ * even when not providing an external collector.
+ *
  * @param options - Configuration options
- * @returns Hook configuration object for SDK
+ * @returns Object with hooks and collector
  *
  * @example
  * ```typescript
- * const collector = new ObservabilityMetricsCollector()
- * const hooks = createObservabilityHooks({ verbose: true, metricsCollector: collector })
+ * const { hooks, collector } = createObservabilityHooks({ verbose: true })
  *
- * // Use hooks with SDK query
- * const result = query({ prompt, hooks })
+ * // Pass hooks to SDK (future integration with executeQuery)
+ * // const result = await executeQuery({ prompt, hooks })
  *
  * // Get collected metrics
  * const metrics = collector.getMetrics()
+ * console.log(`Tool calls: ${metrics.toolCalls.length}`)
  * ```
  */
-export function createObservabilityHooks(options?: HookOptions): ObservabilityHooks {
+export function createObservabilityHooks(options?: HookOptions): CreateObservabilityHooksResult {
   const verbose = options?.verbose ?? false
   const collector = options?.metricsCollector ?? new ObservabilityMetricsCollector()
 
-  return {
+  const hooks: ObservabilityHooks = {
     preToolUse: (context: PreToolUseContext): void => {
       log.debug(`PreToolUse: ${context.tool} (${context.toolUseId})`, verbose)
       collector.recordToolStart(context.toolUseId)
@@ -175,7 +189,8 @@ export function createObservabilityHooks(options?: HookOptions): ObservabilityHo
     },
 
     postToolUseFailure: (context: PostToolUseFailureContext): void => {
-      const errorMessage = context.error?.message ?? 'Unknown error'
+      const rawMessage = context.error?.message
+      const errorMessage = rawMessage && rawMessage.length > 0 ? rawMessage : 'Unknown error'
       log.error(`PostToolUseFailure: ${context.tool} - ${errorMessage}`)
       log.debug(`PostToolUseFailure details: ${context.toolUseId}`, verbose)
       collector.recordToolFailure(
@@ -186,6 +201,8 @@ export function createObservabilityHooks(options?: HookOptions): ObservabilityHo
       )
     },
   }
+
+  return { hooks, collector }
 }
 
 /**
