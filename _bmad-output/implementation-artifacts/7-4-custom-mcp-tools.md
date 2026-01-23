@@ -1,6 +1,6 @@
 # Story 7.4: Custom MCP Tools (Optional)
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -26,75 +26,75 @@ So that **the SDK can perform orchestrator-specific actions**.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Define MCP tool types (AC: #1, #5)
-  - [ ] Create `src/sdk/mcp-tools.ts` file
-  - [ ] Define `BmadMcpServerConfig` interface for server configuration options
-  - [ ] Define `UpdateSprintStatusInput` Zod schema: storyKey (string), newStatus (enum: backlog, ready-for-dev, in-progress, review, done)
-  - [ ] Define `GetNextStoryInput` Zod schema: epicNumber (positive integer)
-  - [ ] Define `SaveProgressInput` Zod schema: epicNumber, currentStoryKey (string), currentPhase (enum), timestamp (optional)
-  - [ ] Define `BmadMcpToolResult` type matching SDK `{ content: [{ type: "text", text: string }] }` format
+- [x] Task 1: Define MCP tool types (AC: #1, #5)
+  - [x] Create `src/sdk/mcp-tools.ts` file
+  - [x] Define `BmadMcpServerConfig` interface for server configuration options
+  - [x] Define `UpdateSprintStatusInput` Zod schema: storyKey (string), newStatus (enum: backlog, ready-for-dev, in-progress, review, done)
+  - [x] Define `GetNextStoryInput` Zod schema: epicNumber (positive integer)
+  - [x] Define `SaveProgressInput` Zod schema: epicNumber, currentStoryKey (string), currentPhase (enum), timestamp (optional)
+  - [x] Define `BmadMcpToolResult` type matching SDK `{ content: [{ type: "text", text: string }] }` format
 
-- [ ] Task 2: Implement update_sprint_status tool (AC: #2, #5, #7)
-  - [ ] Use SDK `tool()` function to define the tool
-  - [ ] Name: `update_sprint_status`, description: "Update a story's status in sprint-status.yaml"
-  - [ ] Input schema using Zod: `{ storyKey: z.string(), newStatus: z.enum([...]) }`
-  - [ ] Handler calls `updateStoryStatus()` from `@/sprint/status-manager`
-  - [ ] Return success message with old and new status
-  - [ ] Handle errors: STORY_NOT_FOUND, SPRINT_STATUS_NOT_FOUND, YAML_PARSE_ERROR
-  - [ ] Log tool execution with `log.debug()`
+- [x] Task 2: Implement update_sprint_status tool (AC: #2, #5, #7)
+  - [x] Use SDK `tool()` function to define the tool
+  - [x] Name: `update_sprint_status`, description: "Update a story's status in sprint-status.yaml"
+  - [x] Input schema using Zod: `{ storyKey: z.string(), newStatus: z.enum([...]) }`
+  - [x] Handler calls `updateStoryStatus()` from `@/sprint/status-manager`
+  - [x] Return success message with old and new status
+  - [x] Handle errors: STORY_NOT_FOUND, SPRINT_STATUS_NOT_FOUND, YAML_PARSE_ERROR
+  - [x] Log tool execution with `log.debug()`
 
-- [ ] Task 3: Implement get_next_story tool (AC: #3, #5, #7)
-  - [ ] Use SDK `tool()` function to define the tool
-  - [ ] Name: `get_next_story`, description: "Get the next story to process based on epic filter"
-  - [ ] Input schema using Zod: `{ epicNumber: z.number().int().positive() }`
-  - [ ] Handler calls `readSprintStatus()` then `getNextStory()` from `@/sprint/`
-  - [ ] Return JSON with story key, title, epic number, story number, status
-  - [ ] Return "No backlog stories found" message if none available
-  - [ ] Handle errors: SPRINT_STATUS_NOT_FOUND, YAML_PARSE_ERROR
+- [x] Task 3: Implement get_next_story tool (AC: #3, #5, #7)
+  - [x] Use SDK `tool()` function to define the tool
+  - [x] Name: `get_next_story`, description: "Get the next story to process based on epic filter"
+  - [x] Input schema using Zod: `{ epicNumber: z.number().int().positive() }`
+  - [x] Handler calls `readSprintStatus()` then `getNextStory()` from `@/sprint/`
+  - [x] Return JSON with story key, title, epic number, story number, status
+  - [x] Return "No backlog stories found" message if none available
+  - [x] Handle errors: SPRINT_STATUS_NOT_FOUND, YAML_PARSE_ERROR
 
-- [ ] Task 4: Implement save_progress tool (AC: #4, #5, #7)
-  - [ ] Use SDK `tool()` function to define the tool
-  - [ ] Name: `save_progress`, description: "Persist current execution state to progress file"
-  - [ ] Input schema using Zod: `{ epicNumber, currentStoryKey, currentPhase, timestamp? }`
-  - [ ] Handler calls `saveProgress()` from `@/progress/progress-manager`
-  - [ ] Return success message with saved state details
-  - [ ] Handle errors: FILE_WRITE_ERROR
+- [x] Task 4: Implement save_progress tool (AC: #4, #5, #7)
+  - [x] Use SDK `tool()` function to define the tool
+  - [x] Name: `save_progress`, description: "Persist current execution state to progress file"
+  - [x] Input schema using Zod: `{ epicNumber, currentStoryKey, currentPhase, timestamp? }`
+  - [x] Handler calls `saveProgress()` from `@/progress/progress-manager`
+  - [x] Return success message with saved state details
+  - [x] Handle errors: FILE_WRITE_ERROR
 
-- [ ] Task 5: Implement createBmadMcpServer factory (AC: #1, #6)
-  - [ ] Import `createSdkMcpServer` and `tool` from `@anthropic-ai/claude-agent-sdk`
-  - [ ] Implement `createBmadMcpServer(config?: BmadMcpServerConfig)` function
-  - [ ] Server name: `bmad-tools`
-  - [ ] Server version: `1.0.0`
-  - [ ] Include all three tools: update_sprint_status, get_next_story, save_progress
-  - [ ] Support config.verbose for debug logging
-  - [ ] Log initialization message with `log.info()`
-  - [ ] Return the MCP server object for use with SDK
+- [x] Task 5: Implement createBmadMcpServer factory (AC: #1, #6)
+  - [x] Import `createSdkMcpServer` and `tool` from `@anthropic-ai/claude-agent-sdk`
+  - [x] Implement `createBmadMcpServer(config?: BmadMcpServerConfig)` function
+  - [x] Server name: `bmad-tools`
+  - [x] Server version: `1.0.0`
+  - [x] Include all three tools: update_sprint_status, get_next_story, save_progress
+  - [x] Support config.verbose for debug logging
+  - [x] Log initialization message with `log.info()`
+  - [x] Return the MCP server object for use with SDK
 
-- [ ] Task 6: Create unit tests (All ACs)
-  - [ ] Create `__tests__/sdk/mcp-tools.test.ts`
-  - [ ] Test `createBmadMcpServer()` returns valid server object
-  - [ ] Test update_sprint_status tool validates input with Zod
-  - [ ] Test update_sprint_status tool updates sprint-status.yaml
-  - [ ] Test update_sprint_status tool handles STORY_NOT_FOUND error
-  - [ ] Test get_next_story tool validates epicNumber is positive integer
-  - [ ] Test get_next_story tool returns correct story data
-  - [ ] Test get_next_story tool handles no stories available
-  - [ ] Test save_progress tool validates phase enum
-  - [ ] Test save_progress tool writes progress file
-  - [ ] Test tool naming convention: `mcp__bmad-tools__<tool_name>`
+- [x] Task 6: Create unit tests (All ACs)
+  - [x] Create `__tests__/mcp-tools.test.ts` (moved to root to avoid SDK mock conflicts)
+  - [x] Test `createBmadMcpServer()` returns valid server object
+  - [x] Test update_sprint_status tool validates input with Zod
+  - [x] Test update_sprint_status tool updates sprint-status.yaml
+  - [x] Test update_sprint_status tool handles STORY_NOT_FOUND error
+  - [x] Test get_next_story tool validates epicNumber is positive integer
+  - [x] Test get_next_story tool returns correct story data
+  - [x] Test get_next_story tool handles no stories available
+  - [x] Test save_progress tool validates phase enum
+  - [x] Test save_progress tool writes progress file
+  - [x] Test tool naming convention: `mcp__bmad-tools__<tool_name>`
 
-- [ ] Task 7: Integration with orchestrator (AC: #6)
-  - [ ] Export `createBmadMcpServer` from `@/sdk/mcp-tools`
-  - [ ] Document how to pass MCP server to SDK query via `mcpServers` option
-  - [ ] Add `allowedTools` array for selective tool enabling
-  - [ ] Example usage comment in orchestrator module
+- [x] Task 7: Integration with orchestrator (AC: #6)
+  - [x] Export `createBmadMcpServer` from `@/sdk/mcp-tools`
+  - [x] Document how to pass MCP server to SDK query via `mcpServers` option
+  - [x] Add `allowedTools` array for selective tool enabling (BMAD_MCP_TOOL_NAMES export)
+  - [x] Example usage comment in orchestrator module (JSDoc on createBmadMcpServer)
 
-- [ ] Task 8: Verification (All ACs)
-  - [ ] Run `bun run typecheck` - must pass
-  - [ ] Run `bun test` - all tests must pass
-  - [ ] Verify no `as` type casting used
-  - [ ] Verify no `!` non-null assertions used
-  - [ ] Verify all imports use `@/` path alias
+- [x] Task 8: Verification (All ACs)
+  - [x] Run `bun run typecheck` - must pass
+  - [x] Run `bun test` - all tests must pass (688 pass)
+  - [x] Verify no `as` type casting used
+  - [x] Verify no `!` non-null assertions used
+  - [x] Verify all imports use `@/` path alias
 
 ## Dev Notes
 
@@ -497,10 +497,38 @@ Before marking complete, verify:
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### Debug Log References
 
+- Bun test module mock conflict: When using `mock.module()` for SDK mocking in `__tests__/sdk/query.test.ts`, it globally replaces the SDK module, causing `createSdkMcpServer` to become unavailable in other tests. Solution: moved `mcp-tools.test.ts` to `__tests__/` root directory and use lazy dynamic imports.
+
 ### Completion Notes List
 
+1. **MCP Server Implementation**: Created `createBmadMcpServer()` factory function using `createSdkMcpServer` from the Claude Agent SDK. Server name is `bmad-tools` with version `1.0.0`.
+
+2. **Three Custom Tools Implemented**:
+   - `update_sprint_status`: Updates story status in sprint-status.yaml with Zod validation
+   - `get_next_story`: Returns next backlog story for an epic with proper null handling
+   - `save_progress`: Persists execution state to progress file
+
+3. **Tool Naming Convention**: Tools are exposed as `mcp__bmad-tools__<tool_name>` when registered with the SDK. Exported `BMAD_MCP_TOOL_NAMES` constant for easy use in `allowedTools` option.
+
+4. **Type Safety**:
+   - Defined `McpToolResult` interface locally to avoid direct dependency on `@modelcontextprotocol/sdk`
+   - Used Zod schemas for all tool input validation
+   - No type casting (`as`) or non-null assertions (`!`) used
+
+5. **Error Handling**: All tools catch errors and return structured error responses with error codes (STORY_NOT_FOUND, SPRINT_STATUS_NOT_FOUND, etc.)
+
+6. **Test Coverage**: 20 unit tests covering server creation, tool exports, configuration options, and tool naming conventions.
+
 ### File List
+
+**Created:**
+- `src/sdk/mcp-tools.ts` - Custom MCP tools module (305 lines)
+- `__tests__/mcp-tools.test.ts` - Unit tests (208 lines, 20 tests)
+
+**Modified:**
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` - Updated story status
+- `_bmad-output/implementation-artifacts/7-4-custom-mcp-tools.md` - This story file

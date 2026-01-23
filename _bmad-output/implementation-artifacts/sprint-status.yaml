@@ -90,7 +90,7 @@ development_status:
   7-1-sdk-orchestrator-module: done
   7-2-bmad-agent-definitions: done
   7-3-metrics-cost-tracking: done
-  7-4-custom-mcp-tools: in-progress
+  7-4-custom-mcp-tools: review
   7-5-feature-flag-cli-rollback: backlog
   epic-7-retrospective: optional
 
