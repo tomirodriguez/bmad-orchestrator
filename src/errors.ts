@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'ALREADY_RUNNING'
   | 'STORY_NOT_FOUND'
   | 'SDK_QUERY_FAILED'
+  | 'INVALID_AGENT_NAME'
 
 /**
  * Custom error class for the orchestrator with typed error codes
